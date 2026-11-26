@@ -6,17 +6,22 @@ printed library pamphlet rather than an admin dashboard.
 
 ![Foxglove Library preview](docs/preview.jpg)
 
-> **Build status:** Phase 8C.5 verification, the search-feedback fix, and the
-> pre-8D shelf carousel enhancement are complete. The backend runs on MongoDB
-> Atlas. Explore supports live Open Library search, filters, pagination, an
-> individual book-details modal, and adding catalogue books to My Shelf. Search
-> reports loading, result counts, empty results, and failures directly beside the
-> search field. My Shelf presents Fiction and Nonfiction as horizontal carousels
-> with arrow and touch navigation, edge fades, empty states, and automatic
-> reveal/highlight of newly added books. The add flow uses the existing
-> `POST /api/books` contract, requires a user-selected shelf and a real page
-> count, handles duplicates and uncertain network outcomes, refreshes My Shelf
-> from the backend, and updates statistics from server-backed data. The existing
+> **Build status:** Phase 8D frontend quality assurance is complete. The backend
+> runs on MongoDB Atlas. Explore supports live Open Library search, filters,
+> pagination, an individual book-details modal, and adding catalogue books to My
+> Shelf. Search reports loading, result counts, empty results, and failures
+> directly beside the search field. My Shelf presents Fiction and Nonfiction as
+> horizontal carousels with arrow and touch navigation, edge fades, empty states,
+> and automatic reveal/highlight of newly added books. The add flow uses the
+> existing `POST /api/books` contract, requires a user-selected shelf and a real
+> page count, handles duplicates and uncertain network outcomes, refreshes My
+> Shelf from the backend, and updates statistics from server-backed data.
+>
+> QA hardening includes accessible skip-link focus, accessible-name fixes,
+> cover fallbacks with reserved proportions, an accessible progress slider,
+> valid `robots.txt`, count-neutral metadata, a lazy-loaded Explore route, and a
+> recoverable Explore chunk-load failure state. Lighthouse accessibility,
+> best-practices, and SEO checks pass with no reported failures. The existing
 > visual design, typography, covers, poster illustration, dialogs, transcript,
 > video controls, and responsive layouts were preserved.
 
@@ -140,6 +145,9 @@ The existing editorial experience is preserved and now reads from MongoDB:
   user-supplied page count, validation, pending state, duplicate detection,
   uncertain-outcome reconciliation against `GET /api/books`, success/duplicate
   feedback, backend shelf refresh, and View My Shelf navigation.
+- QA-hardened interactions: focusable skip link, labelled modal sliders,
+  cover-error placeholders, count-neutral metadata, valid crawler rules, a
+  lazy-loaded Explore route, and a recoverable Explore chunk failure state.
 - Newsletter validation, footer, responsive layouts, and reduced-motion support.
 - Branded loading skeleton, retryable connection error, and empty-shelf states.
 
@@ -511,14 +519,15 @@ collections and indexes.
 npm test
 ```
 
-The current suite contains **26 test files / 222 tests**: 13 client files / 102
+The current suite contains **29 test files / 226 tests**: 16 client files / 106
 tests and 13 server files / 120 tests. Server tests use an isolated in-memory
 MongoDB database, reconnect against the same test database for persistence
 checks, and mock Open Library clients/HTTP responses for all catalogue tests.
 Client tests cover the API adapter, live statistics, response/error parsing,
 provider save behavior, video progress restoration/queueing, Explore search and
 pagination, inline search feedback, the catalogue details modal, the
-add-to-shelf flow, and the shelf carousels.
+add-to-shelf flow, the shelf carousels, cover fallbacks, the skip link, and the
+accessible progress slider.
 
 Hardening coverage includes CORS preflight/GET/POST/PUT, client/server timeout
 distinctions, environment validation, and field-by-field SQLite→MongoDB migration
@@ -532,6 +541,11 @@ Shelf-carousel coverage includes category filtering and counts, API shelf order,
 single-book and empty-category states, arrow visibility and end states, one-card
 navigation, keyboard End/Home and ArrowRight controls, highlighted newly added
 books, and acknowledgement of the reveal for the correct category.
+
+Phase 8D QA coverage includes skip-link focus without route changes, shelf cover
+error fallbacks, accessible slider thumb labels, the lazy Explore failure
+fallback, and the existing carousel, search, details, add-to-shelf, progress,
+and error/retry regressions.
 
 Catalogue-details coverage includes opening from a card, API work details,
 successful metadata, missing optional fields, loading skeleton, network/upstream
@@ -648,8 +662,8 @@ npm run build
 | 8C.4 | Add a catalogue book to My Shelf | Complete |
 | 8C.5 | End-to-end verification and inline search feedback | Complete |
 | Pre-8D | My Shelf category carousels and new-book reveal | Complete |
-| 8D | Next phase — awaiting approval | Next |
-| 9 | Full backend + client integration test suite | Planned |
+| 8D | Frontend quality assurance, accessibility, and bundle split | Complete |
+| 9 | Full backend + client integration test suite | Awaiting approval |
 | 10 | End-to-end verification and documentation | Planned |
 
 ## Notes

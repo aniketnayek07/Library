@@ -20,7 +20,7 @@ export function LibraryLoading() {
         </div>
       </div>
 
-      <main id="main">
+      <main id="main" tabIndex={-1}>
         <section className="hero-surface" aria-hidden="true">
           <div className="container-editorial">
             <div className="grid items-center gap-14 pt-14 pb-20 sm:pt-20 lg:grid-cols-[1.04fr_0.96fr] lg:gap-6 lg:pt-24 lg:pb-28">
@@ -91,6 +91,7 @@ export function LibraryError({ message, onRetry }: LibraryErrorProps) {
   return (
     <main
       id="main"
+      tabIndex={-1}
       className="grid min-h-dvh place-items-center bg-paper px-5 py-12"
     >
       <div className="w-full max-w-xl rounded-[26px] border border-line bg-surface p-7 shadow-card sm:p-10">
@@ -126,6 +127,7 @@ export function LibraryEmpty() {
   return (
     <main
       id="main"
+      tabIndex={-1}
       className="grid min-h-dvh place-items-center bg-paper px-5 py-12"
     >
       <div className="w-full max-w-xl rounded-[26px] border border-line bg-surface p-7 text-center shadow-card sm:p-10">

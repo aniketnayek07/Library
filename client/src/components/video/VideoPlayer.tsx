@@ -328,6 +328,7 @@ export function VideoPlayer({ src, poster, illustration }: VideoPlayerProps) {
               controls
               playsInline
               preload="metadata"
+              aria-label="Foxglove Library welcome film"
               aria-busy={restoring}
               onLoadedMetadata={handleLoadedMetadata}
               onPlay={handlePlay}

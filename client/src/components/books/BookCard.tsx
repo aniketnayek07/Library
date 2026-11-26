@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 
 import { ProgressBar } from "@/components/common/ProgressBar";
@@ -20,6 +21,11 @@ interface BookCardProps {
 export function BookCard({ book, highlighted = false }: BookCardProps) {
   const { log } = useReadingLog();
   const { openReadingLog } = useReadingLogDialog();
+  const [coverFailed, setCoverFailed] = useState(false);
+
+  useEffect(() => {
+    setCoverFailed(false);
+  }, [book.cover]);
 
   const stored = log[book.id];
   const page = stored?.page ?? 0;
@@ -56,10 +62,16 @@ export function BookCard({ book, highlighted = false }: BookCardProps) {
           aria-label={`Open the reading log for ${book.title}`}
         >
           <img
-            src={book.cover}
-            alt={`Cover of ${book.title} by ${book.author}`}
-            className="w-full rounded-[9px] shadow-[0_18px_32px_-20px_rgba(23,42,33,0.5)] transition-transform duration-700 ease-editorial group-hover:scale-[1.015]"
+            src={coverFailed ? "/covers/placeholder.svg" : book.cover}
+            alt={
+              coverFailed
+                ? `Placeholder cover for ${book.title} by ${book.author}`
+                : `Cover of ${book.title} by ${book.author}`
+            }
+            className="aspect-[2/3] w-full rounded-[9px] object-cover shadow-[0_18px_32px_-20px_rgba(23,42,33,0.5)] transition-transform duration-700 ease-editorial group-hover:scale-[1.015]"
             loading="lazy"
+            decoding="async"
+            onError={() => setCoverFailed(true)}
           />
         </button>
 

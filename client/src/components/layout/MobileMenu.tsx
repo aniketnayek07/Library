@@ -43,8 +43,9 @@ export function MobileMenu({ progress, activeId }: MobileMenuProps) {
         <div className="flex min-h-[100dvh] flex-col px-5 py-5 sm:px-8">
           <div className="flex items-center justify-between">
             <DialogClose asChild>
-              <a href="#top" aria-label="Foxglove Library — home">
+              <a href="#top">
                 <BrandMark />
+                <span className="sr-only"> home</span>
               </a>
             </DialogClose>
             <DialogClose asChild>

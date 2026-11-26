@@ -66,9 +66,11 @@ export function ReadingRoom() {
             <button
               type="button"
               onClick={() => setOpen(true)}
-              aria-label="Play the welcome film from Foxglove Library"
               className="video-frame group block w-full text-left focus-visible:outline-offset-4"
             >
+              <span className="sr-only">
+                Play the welcome film from Foxglove Library.{" "}
+              </span>
               <img
                 src={FILM.illustration}
                 alt="Illustration of the Foxglove Library reading room: an arched window, a deep armchair, bookshelves and afternoon light."

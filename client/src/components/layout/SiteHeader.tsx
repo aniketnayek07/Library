@@ -38,12 +38,9 @@ export function SiteHeader() {
       )}
     >
       <div className="container-editorial flex h-[76px] items-center justify-between gap-6">
-        <a
-          href="#top"
-          aria-label="Foxglove Library — home"
-          className="shrink-0 rounded-sm"
-        >
+        <a href="#top" className="shrink-0 rounded-sm">
           <BrandMark />
+          <span className="sr-only"> home</span>
         </a>
 
         <nav

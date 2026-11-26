@@ -15,7 +15,7 @@ const COUNT_WORDS = [
 ] as const;
 
 /**
- * Keeps the editorial “Six books” voice for normal shelf sizes while still
+ * Keeps the editorial number-word voice for small shelves while still
  * supporting any number of books from the backend.
  */
 export function countWord(value: number) {

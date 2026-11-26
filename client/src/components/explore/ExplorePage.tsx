@@ -60,7 +60,7 @@ export function ExplorePage() {
 
   return (
     <>
-      <main id="main">
+      <main id="main" tabIndex={-1}>
         <ExploreHero />
 
       <section

@@ -154,6 +154,26 @@ describe("BookCarousel", () => {
     ).toEqual(["First Fiction", "Second Fiction", "Third Fiction"]);
   });
 
+  it("falls back to the editorial placeholder when a cover fails", () => {
+    render(
+      <BookCarousel
+        books={[FICTION_ONE]}
+        category="fiction"
+        label="Fiction"
+      />,
+    );
+
+    const cover = screen.getByAltText(
+      "Cover of First Fiction by A. Reader",
+    );
+    fireEvent.error(cover);
+
+    const placeholder = screen.getByAltText(
+      "Placeholder cover for First Fiction by A. Reader",
+    );
+    expect(placeholder).toHaveAttribute("src", "/covers/placeholder.svg");
+  });
+
   it("hides navigation when the collection fits", () => {
     render(
       <BookCarousel

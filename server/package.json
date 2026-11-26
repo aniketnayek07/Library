@@ -9,6 +9,7 @@
     "clean": "node ../scripts/clean.mjs server",
     "build": "npm run clean && tsc -p tsconfig.json",
     "start": "node dist/index.js",
+    "setup:shared": "tsx src/scripts/setup-shared-database.ts",
     "migrate:mongo": "tsx src/scripts/migrate-sqlite-to-mongodb.ts",
     "lint": "eslint .",
     "test": "vitest run",

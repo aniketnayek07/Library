@@ -6,8 +6,11 @@ printed library pamphlet rather than an admin dashboard.
 
 ![Foxglove Library preview](docs/preview.jpg)
 
-> **Build status:** Phase 9 application testing and development reliability are
-> complete. The backend runs on MongoDB Atlas. Explore supports live Open Library
+> **Build status:** Phase 10B shared-platform data foundation is complete; the
+> legacy single-reader application remains operational. The shared platform has
+> an empty initial catalogue, separate per-user data contracts, explicit setup,
+> and no automatic seeding or legacy data import. The backend runs on MongoDB
+> Atlas. Explore supports live Open Library
 > search, filters, pagination, an individual book-details modal, and adding
 > catalogue books to My Shelf. Search reports loading, result counts, empty
 > results, and failures directly beside the search field. My Shelf presents
@@ -123,6 +126,42 @@ migrated database no longer depends on a local SQLite file.
 
 `OPEN_LIBRARY_CONTACT_EMAIL` is optional. When set, it is included in the
 descriptive User-Agent sent to Open Library; no contact details are hardcoded.
+
+### Shared-platform data foundation
+
+Phase 10B adds a separate shared-platform data layer. It is disabled by default
+and does not alter the legacy single-reader startup path.
+
+```env
+SHARED_PLATFORM=true
+SHARED_MONGODB_URI=mongodb+srv://foxglove_shared_app:YOUR_DB_PASSWORD@cluster0.xxxxx.mongodb.net/?retryWrites=true&w=majority
+SHARED_MONGODB_DB=foxglove_shared_library
+SHARED_PORT=4001
+SHARED_CORS_ORIGIN=http://localhost:5173
+```
+
+`SHARED_MONGODB_DB` must be exactly `foxglove_shared_library`. The shared runtime
+refuses `foxglove_library` and unapproved database names. It never reads or
+writes the legacy database.
+
+The database is initialized only through an explicit, confirmation-gated command:
+
+```bash
+npm run setup:shared -- --confirm-shared-db
+```
+
+On npm 11, use an extra separator if npm warns about an unknown config:
+`npm run setup:shared -- -- --confirm-shared-db`.
+
+This creates empty collections and indexes plus a `system_meta` setup marker. It
+inserts zero books, users, progress records, video records, contributions, or
+audit events. Application startup validates the setup marker and indexes but
+never creates schema, seeds books, repairs setup, or runs migrations. The public
+catalogue remains empty until the future contribution approval workflow.
+
+If setup is missing, the shared startup fails with instructions to run the setup
+command. The legacy app continues to use `MONGODB_URI` and `MONGODB_DB` when
+`SHARED_PLATFORM` is false.
 
 ### Production / Render configuration
 
@@ -569,8 +608,8 @@ collections and indexes.
 npm test
 ```
 
-The current suite contains **31 test files / 231 tests**: 16 client files / 106
-tests, 14 server files / 122 tests, and 3 development-preflight tests. Server
+The current suite contains **35 test files / 267 tests**: 16 client files / 106
+tests, 18 server files / 158 tests, and 3 development-preflight tests. Server
 tests use an isolated in-memory MongoDB database, reconnect against the same test
 database for persistence checks, and mock Open Library clients/HTTP responses for
 all catalogue tests. Client tests cover the API adapter, live statistics,
@@ -578,7 +617,11 @@ response/error parsing, provider save behavior, video progress
 restoration/queueing, Explore search and pagination, inline search feedback, the
 catalogue details modal, the add-to-shelf flow, the shelf carousels, cover
 fallbacks, the skip link, and the accessible progress slider. Development tests
-cover port detection and redaction of process command lines.
+cover port detection and redaction of process command lines. Phase 10B tests
+cover empty setup, marker and index verification, idempotent setup, rejection of
+pre-existing data, legacy-database refusal, remote confirmation gating,
+per-user progress uniqueness, public projections, contribution/book separation,
+and startup validation without seeding.
 
 Hardening coverage includes CORS preflight/GET/POST/PUT, client/server timeout
 distinctions, environment validation, and field-by-field SQLite→MongoDB migration
@@ -721,8 +764,9 @@ npm run build
 | Pre-8D | My Shelf category carousels and new-book reveal | Complete |
 | 8D | Frontend quality assurance, accessibility, and bundle split | Complete |
 | 9 | Full application testing, integration audit, and development reliability | Complete |
-| 10 | Next phase — awaiting approval | Next |
-| 10 | End-to-end verification and documentation | Planned |
+| 10A | Multi-user public platform architecture and empty-catalogue amendment | Complete |
+| 10B | Shared-platform data foundation: contracts, repositories, empty setup, isolation guards | Complete |
+| 10C | Authentication and admin bootstrap | Next |
 
 ## Notes
 

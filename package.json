@@ -20,6 +20,7 @@
     "clean": "node scripts/clean.mjs",
     "build:shared": "npm run build -w @foxglove/shared",
     "build": "npm run build:shared && npm run build -w @foxglove/server && npm run build -w @foxglove/client",
+    "setup:shared": "tsx server/src/scripts/setup-shared-database.ts",
     "test": "npm run build:shared && npm run test -w @foxglove/client && npm run test -w @foxglove/server && node --test scripts/dev-preflight.test.mjs",
     "lint": "npm run lint -w @foxglove/client && npm run lint -w @foxglove/server"
   },

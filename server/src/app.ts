@@ -27,11 +27,7 @@ export function createApp({ db, catalogService }: CreateAppOptions) {
 
   app.use(
     cors({
-      origin: allowedOrigins.includes("*")
-        ? "*"
-        : allowedOrigins.length === 1
-          ? allowedOrigins[0]
-          : allowedOrigins,
+      origin: allowedOrigins.includes("*") ? "*" : allowedOrigins,
       methods: ["GET", "POST", "PUT", "OPTIONS"],
       allowedHeaders: ["Content-Type", "Accept"],
     }),

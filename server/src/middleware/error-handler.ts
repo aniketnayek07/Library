@@ -76,6 +76,18 @@ export const errorHandler: ErrorRequestHandler = (
     return;
   }
 
+  if (parseError.type === "entity.too.large" || parseError.status === 413) {
+    const payload: ApiErrorResponse = {
+      error: {
+        code: "PAYLOAD_TOO_LARGE",
+        message: "The request body is too large.",
+      },
+    };
+
+    res.status(413).json(payload);
+    return;
+  }
+
   if (env.NODE_ENV !== "test") {
     console.error("Unhandled API error:", error);
   }

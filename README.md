@@ -6,24 +6,28 @@ printed library pamphlet rather than an admin dashboard.
 
 ![Foxglove Library preview](docs/preview.jpg)
 
-> **Build status:** Phase 8D frontend quality assurance is complete. The backend
-> runs on MongoDB Atlas. Explore supports live Open Library search, filters,
-> pagination, an individual book-details modal, and adding catalogue books to My
-> Shelf. Search reports loading, result counts, empty results, and failures
-> directly beside the search field. My Shelf presents Fiction and Nonfiction as
-> horizontal carousels with arrow and touch navigation, edge fades, empty states,
-> and automatic reveal/highlight of newly added books. The add flow uses the
-> existing `POST /api/books` contract, requires a user-selected shelf and a real
-> page count, handles duplicates and uncertain network outcomes, refreshes My
-> Shelf from the backend, and updates statistics from server-backed data.
+> **Build status:** Phase 9 application testing and development reliability are
+> complete. The backend runs on MongoDB Atlas. Explore supports live Open Library
+> search, filters, pagination, an individual book-details modal, and adding
+> catalogue books to My Shelf. Search reports loading, result counts, empty
+> results, and failures directly beside the search field. My Shelf presents
+> Fiction and Nonfiction as horizontal carousels with arrow and touch navigation,
+> edge fades, empty states, and automatic reveal/highlight of newly added books.
+> The add flow uses the existing `POST /api/books` contract, requires a
+> user-selected shelf and a real page count, handles duplicates and uncertain
+> network outcomes, refreshes My Shelf from the backend, and updates statistics
+> from server-backed data.
 >
-> QA hardening includes accessible skip-link focus, accessible-name fixes,
-> cover fallbacks with reserved proportions, an accessible progress slider,
-> valid `robots.txt`, count-neutral metadata, a lazy-loaded Explore route, and a
-> recoverable Explore chunk-load failure state. Lighthouse accessibility,
-> best-practices, and SEO checks pass with no reported failures. The existing
-> visual design, typography, covers, poster illustration, dialogs, transcript,
-> video controls, and responsive layouts were preserved.
+> Development startup now preflights ports 4000 and 5173 and reports the owning
+> PID/command before starting any watcher. Oversized JSON bodies return a
+> structured 413 instead of a 500, and CORS no longer advertises a static origin
+> to unconfigured clients. QA hardening also includes accessible skip-link focus,
+> accessible-name fixes, cover fallbacks with reserved proportions, an accessible
+> progress slider, valid `robots.txt`, count-neutral metadata, a lazy-loaded
+> Explore route, and a recoverable Explore chunk-load failure state. Lighthouse
+> accessibility, best-practices, and SEO checks pass with no reported failures.
+> The existing visual design, typography, covers, poster illustration, dialogs,
+> transcript, video controls, and responsive layouts were preserved.
 
 ## Monorepo
 
@@ -44,12 +48,25 @@ npm install
 npm run dev
 ```
 
-This builds the shared package first, then starts:
+This runs a port preflight, builds the shared package, then starts:
 
 - **Client:** http://localhost:5173
 - **API:** http://localhost:4000
 - **Health check:** http://localhost:4000/api/health
 - **Proxied health check:** http://localhost:5173/api/health
+
+The preflight refuses to start if either port is occupied and prints the owning
+PID and redacted command line. It never terminates a process. Check manually
+without starting the app with:
+
+```bash
+npm run dev:preflight
+```
+
+Stop the existing Foxglove development session before running a full clean build
+or test run. Those commands rebuild/clean the shared package, and a running
+`tsx watch` can be left waiting after its child crashes even though the Vite
+process remains alive.
 
 Vite proxies `/api` to Express, so the client uses same-origin API paths during
 development.
@@ -62,7 +79,7 @@ npm run dev:server     # API only
 npm run dev:shared     # rebuild shared schemas on change
 npm run clean          # remove generated dist folders and tsbuildinfo
 npm run build          # clean build shared → server → client
-npm test               # client + backend tests
+npm test               # client + backend + dev-preflight tests
 npm run lint           # client + server lint
 npm run migrate:mongo -w @foxglove/server  # one-time SQLite → MongoDB copy
 ```
@@ -106,6 +123,39 @@ migrated database no longer depends on a local SQLite file.
 
 `OPEN_LIBRARY_CONTACT_EMAIL` is optional. When set, it is included in the
 descriptive User-Agent sent to Open Library; no contact details are hardcoded.
+
+### Production / Render configuration
+
+Use a Node 22 web service for the API and a static site for the Vite build. The
+API service runs `node dist/index.js`; the static service publishes
+`client/dist`. If both are on separate domains, build the client with an absolute
+API URL and allow that frontend origin in CORS.
+
+API service variables:
+
+```env
+NODE_ENV=production
+PORT=10000
+MONGODB_URI=mongodb+srv://foxglove_app:YOUR_DB_PASSWORD@cluster0.xxxxx.mongodb.net/?retryWrites=true&w=majority
+MONGODB_DB=foxglove_library
+CORS_ORIGIN=https://your-frontend.example.com
+OPEN_LIBRARY_BASE_URL=https://openlibrary.org
+OPEN_LIBRARY_CONTACT_EMAIL=
+OPEN_LIBRARY_TIMEOUT_MS=8000
+CATALOG_CACHE_TTL_MS=300000
+```
+
+Build-time client variable:
+
+```env
+VITE_API_BASE_URL=https://your-api.example.com/api
+```
+
+`VITE_API_PROXY_TARGET` is development-only. `/api/health` is the health endpoint.
+The static service must serve the public video and cover assets from
+`client/dist`. No authentication or rate limiting is currently implemented, so
+the deployment is a single shared reading log and should not be treated as a
+multi-user private service without adding access control.
 
 ### Migrating existing SQLite data
 
@@ -519,15 +569,16 @@ collections and indexes.
 npm test
 ```
 
-The current suite contains **29 test files / 226 tests**: 16 client files / 106
-tests and 13 server files / 120 tests. Server tests use an isolated in-memory
-MongoDB database, reconnect against the same test database for persistence
-checks, and mock Open Library clients/HTTP responses for all catalogue tests.
-Client tests cover the API adapter, live statistics, response/error parsing,
-provider save behavior, video progress restoration/queueing, Explore search and
-pagination, inline search feedback, the catalogue details modal, the
-add-to-shelf flow, the shelf carousels, cover fallbacks, the skip link, and the
-accessible progress slider.
+The current suite contains **31 test files / 231 tests**: 16 client files / 106
+tests, 14 server files / 122 tests, and 3 development-preflight tests. Server
+tests use an isolated in-memory MongoDB database, reconnect against the same test
+database for persistence checks, and mock Open Library clients/HTTP responses for
+all catalogue tests. Client tests cover the API adapter, live statistics,
+response/error parsing, provider save behavior, video progress
+restoration/queueing, Explore search and pagination, inline search feedback, the
+catalogue details modal, the add-to-shelf flow, the shelf carousels, cover
+fallbacks, the skip link, and the accessible progress slider. Development tests
+cover port detection and redaction of process command lines.
 
 Hardening coverage includes CORS preflight/GET/POST/PUT, client/server timeout
 distinctions, environment validation, and field-by-field SQLite→MongoDB migration
@@ -546,6 +597,12 @@ Phase 8D QA coverage includes skip-link focus without route changes, shelf cover
 error fallbacks, accessible slider thumb labels, the lazy Explore failure
 fallback, and the existing carousel, search, details, add-to-shelf, progress,
 and error/retry regressions.
+
+Phase 9 QA coverage includes occupied-port detection, secret redaction in process
+diagnostics, CORS rejection of unconfigured origins, 413 handling for oversized
+JSON bodies, API envelope/validation checks, MongoDB index/persistence checks,
+reading workflow and statistics, video restore/end behavior, and catalogue
+cold/warm cache measurements.
 
 Catalogue-details coverage includes opening from a card, API work details,
 successful metadata, missing optional fields, loading skeleton, network/upstream
@@ -663,7 +720,8 @@ npm run build
 | 8C.5 | End-to-end verification and inline search feedback | Complete |
 | Pre-8D | My Shelf category carousels and new-book reveal | Complete |
 | 8D | Frontend quality assurance, accessibility, and bundle split | Complete |
-| 9 | Full backend + client integration test suite | Awaiting approval |
+| 9 | Full application testing, integration audit, and development reliability | Complete |
+| 10 | Next phase — awaiting approval | Next |
 | 10 | End-to-end verification and documentation | Planned |
 
 ## Notes

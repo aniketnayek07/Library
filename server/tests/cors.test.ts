@@ -53,6 +53,15 @@ describe("CORS configuration", () => {
     );
   });
 
+  it("does not allow an unconfigured origin", async () => {
+    const response = await request(context.app)
+      .get("/api/health")
+      .set("Origin", "https://example.invalid");
+
+    expect(response.status).toBe(200);
+    expect(response.headers["access-control-allow-origin"]).toBeUndefined();
+  });
+
   it("adds CORS headers to POST requests", async () => {
     const response = await request(context.app)
       .post("/api/books")

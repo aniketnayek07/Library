@@ -9,14 +9,18 @@ printed library pamphlet rather than an admin dashboard.
 > **Build status:** Phase 10B shared-platform data foundation is complete; the
 > legacy single-reader application remains operational. The shared platform has
 > an empty initial catalogue, separate per-user data contracts, explicit setup,
-> and no automatic seeding or legacy data import. The backend runs on MongoDB
-> Atlas. Explore supports live Open Library
+> and no automatic seeding or legacy data import. My Shelf now presents Fiction
+> and Non-Fiction in one interactive spine-first 3D wooden bookshelf, with
+> varied book proportions, natural shelf rows, and a cover reveal on selection,
+> while preserving the existing reading-log dialog and progress flow. The
+> backend runs on MongoDB Atlas. Explore supports live Open Library
 > search, filters, pagination, an individual book-details modal, and adding
 > catalogue books to My Shelf. Search reports loading, result counts, empty
 > results, and failures directly beside the search field. My Shelf presents
-> Fiction and Nonfiction as horizontal carousels with arrow and touch navigation,
-> edge fades, empty states, and automatic reveal/highlight of newly added books.
-> The add flow uses the existing `POST /api/books` contract, requires a
+> Fiction and Non-Fiction on a spine-first 3D wooden bookshelf with natural shelf
+> rows, varied book proportions, empty compartments, and automatic
+> reveal/highlight of newly added books. The add flow uses the existing
+> `POST /api/books` contract, requires a
 > user-selected shelf and a real page count, handles duplicates and uncertain
 > network outcomes, refreshes My Shelf from the backend, and updates statistics
 > from server-backed data.
@@ -215,11 +219,12 @@ The existing editorial experience is preserved and now reads from MongoDB:
 - Announcement bar, sticky navigation, mobile menu, and reading-log CTA.
 - Hero with book stack, rotating seal, and current-read card.
 - Reading overview with animated ring, category split bars, and live season stats.
-- Fiction and Nonfiction horizontal carousels with the full backend shelf, custom
-  SVG covers, individual progress indicators, previous/next controls, keyboard and
-  touch scrolling, edge fades, empty states, and newly added-book reveal.
+- Fiction and Non-Fiction spine-first 3D bookshelf with the full backend shelf,
+  varied book heights, widths, depths, and leaning, cover-derived spine palettes,
+  natural shelf rows, contact shadows, empty compartments, and newly added-book
+  reveal.
 - Newly added catalogue books are highlighted and brought into view in the correct
-  carousel after the backend confirms and refreshes the shelf.
+  bookshelf compartment after the backend confirms and refreshes the shelf.
 - Self-hosted 24-second welcome film with modal player, transcript, saved-position
   restore, pause-save, and visible saving/error feedback.
 - Dedicated Explore page at `#explore` with desktop/mobile navigation, active
@@ -608,16 +613,19 @@ collections and indexes.
 npm test
 ```
 
-The current suite contains **35 test files / 267 tests**: 16 client files / 106
+The current suite contains **36 test files / 280 tests**: 17 client files / 119
 tests, 18 server files / 158 tests, and 3 development-preflight tests. Server
 tests use an isolated in-memory MongoDB database, reconnect against the same test
 database for persistence checks, and mock Open Library clients/HTTP responses for
 all catalogue tests. Client tests cover the API adapter, live statistics,
 response/error parsing, provider save behavior, video progress
 restoration/queueing, Explore search and pagination, inline search feedback, the
-catalogue details modal, the add-to-shelf flow, the shelf carousels, cover
-fallbacks, the skip link, and the accessible progress slider. Development tests
-cover port detection and redaction of process command lines. Phase 10B tests
+catalogue details modal, the add-to-shelf flow, the legacy shelf carousel tests,
+cover fallbacks, the skip link, the accessible progress slider, and the 3D shelf’s
+fiction/non-fiction classification, empty compartments, duplicate suppression,
+new-book reveal, modal reuse, keyboard activation, and cover fallback.
+Development tests cover port detection and redaction of process command lines.
+Phase 10B tests
 cover empty setup, marker and index verification, idempotent setup, rejection of
 pre-existing data, legacy-database refusal, remote confirmation gating,
 per-user progress uniqueness, public projections, contribution/book separation,
@@ -631,15 +639,17 @@ Search-feedback coverage includes immediate pending feedback while typing,
 debounced title/author requests, result counts, empty results, inline errors with
 retry, category-only labels, form submission, clearing, and filter combinations.
 
-Shelf-carousel coverage includes category filtering and counts, API shelf order,
-single-book and empty-category states, arrow visibility and end states, one-card
-navigation, keyboard End/Home and ArrowRight controls, highlighted newly added
-books, and acknowledgement of the reveal for the correct category.
+Shelf coverage includes fiction/non-fiction classification, spine and format
+rendering, empty compartments, duplicate suppression, new-book reveal, existing
+dialog reuse, keyboard activation, cover fallback, responsive row capacity, and
+larger collections wrapping into additional physical shelves. The retained legacy
+carousel tests continue to cover filtering, arrow navigation, and keyboard
+scrolling until those components are retired.
 
 Phase 8D QA coverage includes skip-link focus without route changes, shelf cover
 error fallbacks, accessible slider thumb labels, the lazy Explore failure
-fallback, and the existing carousel, search, details, add-to-shelf, progress,
-and error/retry regressions.
+fallback, and the existing shelf, search, details, add-to-shelf, progress, and
+error/retry regressions.
 
 Phase 9 QA coverage includes occupied-port detection, secret redaction in process
 diagnostics, CORS rejection of unconfigured origins, 413 handling for oversized

@@ -1,5 +1,5 @@
+import { Bookshelf } from "@/components/books/Bookshelf";
 import { SectionHeading } from "@/components/common/SectionHeading";
-import { CategorySection } from "@/components/sections/CategorySection";
 import { useReadingLog } from "@/context/reading-log-context";
 import { countWord } from "@/lib/format";
 
@@ -27,13 +27,10 @@ export function Shelf() {
               </em>
             </>
           }
-          note="Move between fiction and nonfiction as the mood takes you. Every page counts toward the same season."
+          note="One wooden case, two shelves. Move between fiction and non-fiction as the mood takes you. Every page counts toward the same season."
         />
 
-        <div className="mt-14 space-y-16 sm:space-y-20">
-          <CategorySection category="fiction" index="01" />
-          <CategorySection category="nonfiction" index="02" />
-        </div>
+        <Bookshelf className="mt-14" />
       </div>
     </section>
   );

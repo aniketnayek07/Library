@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" role="img" aria-label="Book cover for The Hobbit by J. R. R. Tolkien">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#2a5744"/>
+      <stop offset="0.55" stop-color="#173a2d"/>
+      <stop offset="1" stop-color="#0d271f"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.62" r="0.52">
+      <stop offset="0" stop-color="#d9a95c" stop-opacity="0.28"/>
+      <stop offset="0.55" stop-color="#c99147" stop-opacity="0.08"/>
+      <stop offset="1" stop-color="#c99147" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="spine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#000" stop-opacity="0.34"/>
+      <stop offset="0.06" stop-color="#000" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.09"/>
+      <stop offset="0.4" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="grain">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+    </filter>
+    <filter id="soft">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+  </defs>
+
+  <rect width="400" height="600" fill="url(#bg)"/>
+  <rect width="400" height="600" fill="url(#glow)"/>
+  <rect width="400" height="600" fill="url(#sheen)"/>
+
+  <!-- fine gold frame -->
+  <rect x="19" y="19" width="362" height="562" fill="none" stroke="#d7b478" stroke-opacity="0.55" stroke-width="1"/>
+  <rect x="26" y="26" width="348" height="548" fill="none" stroke="#d7b478" stroke-opacity="0.16" stroke-width="0.75"/>
+
+  <!-- author -->
+  <text x="200" y="68" text-anchor="middle" fill="#e8cf9f" font-family="Georgia, 'Times New Roman', serif" font-size="13" letter-spacing="3.4">J. R. R. TOLKIEN</text>
+  <line x1="146" y1="84" x2="254" y2="84" stroke="#c99147" stroke-opacity="0.65" stroke-width="0.75"/>
+
+  <!-- title -->
+  <text x="200" y="160" text-anchor="middle" fill="#f4ead4" font-family="Georgia, 'Times New Roman', serif" font-size="29" font-style="italic" opacity="0.9">The</text>
+  <text x="200" y="240" text-anchor="middle" fill="#f7efdd" font-family="Georgia, 'Times New Roman', serif" font-size="77" letter-spacing="0.5">Hobbit</text>
+  <text x="200" y="268" text-anchor="middle" fill="#cfa563" font-family="Georgia, 'Times New Roman', serif" font-size="10.5" letter-spacing="4.4">OR · THERE · AND · BACK · AGAIN</text>
+
+  <!-- mountain and round-door motif -->
+  <g opacity="0.95">
+    <circle cx="200" cy="377" r="92" fill="none" stroke="#cfa563" stroke-opacity="0.28" stroke-width="0.9"/>
+    <circle cx="200" cy="377" r="80" fill="none" stroke="#e2c58d" stroke-opacity="0.16" stroke-width="0.7"/>
+    <path d="M92 472 L145 414 L170 440 L212 386 L258 442 L281 420 L312 472" fill="none" stroke="#d9b877" stroke-opacity="0.68" stroke-width="1.15" stroke-linejoin="round"/>
+    <path d="M120 472 L160 436 L184 454 L218 412 L252 456 L274 438 L296 472" fill="#0a211a" fill-opacity="0.72"/>
+    <circle cx="200" cy="392" r="44" fill="#0b2119" stroke="#d7b478" stroke-width="1.4"/>
+    <circle cx="200" cy="392" r="34" fill="none" stroke="#cfa563" stroke-opacity="0.55" stroke-width="0.8"/>
+    <circle cx="200" cy="392" r="3.2" fill="#e8cf9f"/>
+    <circle cx="200" cy="392" r="8" fill="#e8cf9f" opacity="0.18" filter="url(#soft)"/>
+    <path d="M188 349 A12 12 0 0 1 212 349" fill="none" stroke="#d7b478" stroke-opacity="0.8" stroke-width="1"/>
+    <circle cx="200" cy="306" r="2.4" fill="#e8cf9f"/>
+    <path d="M178 320 L188 314 M222 320 L212 314" stroke="#d7b478" stroke-opacity="0.5" stroke-width="0.8"/>
+  </g>
+
+  <text x="200" y="531" text-anchor="middle" fill="#f0e2c8" font-family="Georgia, 'Times New Roman', serif" font-size="12.5" font-style="italic" opacity="0.92">A quiet adventure begins at the door.</text>
+  <text x="200" y="558" text-anchor="middle" fill="#cfa563" font-family="Georgia, 'Times New Roman', serif" font-size="8.5" letter-spacing="3.2" opacity="0.9">FOXGLOVE · CLASSICS</text>
+
+  <rect width="400" height="600" filter="url(#grain)" opacity="0.055"/>
+  <rect x="0" y="0" width="34" height="600" fill="url(#spine)"/>
+</svg>

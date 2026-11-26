@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" role="img" aria-label="Book cover for A Brief History of Time by Stephen Hawking">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#13262a"/>
+      <stop offset="0.6" stop-color="#0d1d22"/>
+      <stop offset="1" stop-color="#081518"/>
+    </linearGradient>
+    <radialGradient id="star" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#f2d49a"/>
+      <stop offset="0.45" stop-color="#d8a95c"/>
+      <stop offset="1" stop-color="#d8a95c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="spine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#000" stop-opacity="0.35"/>
+      <stop offset="0.05" stop-color="#000" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="grain">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+    </filter>
+  </defs>
+
+  <rect width="400" height="600" fill="url(#bg)"/>
+  <rect x="19" y="19" width="362" height="562" fill="none" stroke="#d7b77f" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="26" y="26" width="348" height="548" fill="none" stroke="#d7b77f" stroke-opacity="0.12" stroke-width="0.7"/>
+
+  <!-- stars -->
+  <g fill="#ead8b6">
+    <circle cx="72" cy="116" r="1" opacity="0.7"/>
+    <circle cx="318" cy="94" r="1.1" opacity="0.5"/>
+    <circle cx="92" cy="254" r="0.9" opacity="0.55"/>
+    <circle cx="330" cy="244" r="1.2" opacity="0.6"/>
+    <circle cx="66" cy="480" r="1" opacity="0.6"/>
+    <circle cx="334" cy="510" r="0.9" opacity="0.45"/>
+    <circle cx="286" cy="160" r="0.9" opacity="0.8"/>
+    <circle cx="112" cy="420" r="1.1" opacity="0.5"/>
+    <circle cx="266" cy="546" r="0.8" opacity="0.6"/>
+    <circle cx="138" cy="88" r="0.8" opacity="0.55"/>
+  </g>
+
+  <text x="200" y="62" text-anchor="middle" fill="#dfbf88" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" letter-spacing="3.6">STEPHEN HAWKING</text>
+  <line x1="166" y1="76" x2="234" y2="76" stroke="#d7b77f" stroke-opacity="0.5" stroke-width="0.7"/>
+
+  <text x="200" y="144" text-anchor="middle" fill="#f4ecd9" font-family="Georgia, 'Times New Roman', serif" font-size="33" font-style="italic" opacity="0.92">A Brief</text>
+  <text x="200" y="216" text-anchor="middle" fill="#f8f0df" font-family="Georgia, 'Times New Roman', serif" font-size="66" letter-spacing="0.5">History</text>
+  <text x="200" y="278" text-anchor="middle" fill="#f8f0df" font-family="Georgia, 'Times New Roman', serif" font-size="66" letter-spacing="0.5">of Time</text>
+  <text x="200" y="306" text-anchor="middle" fill="#cfa563" font-family="Helvetica, Arial, sans-serif" font-size="8.5" letter-spacing="2.8">FROM THE BIG BANG TO BLACK HOLES</text>
+
+  <!-- cosmic orbital motif -->
+  <g transform="translate(200 405)">
+    <circle r="60" fill="url(#star)" opacity="0.35"/>
+    <circle r="10" fill="#f2d49a"/>
+    <g fill="none" stroke="#d8b273" stroke-width="0.9">
+      <ellipse rx="126" ry="38" stroke-opacity="0.75" transform="rotate(-16)"/>
+      <ellipse rx="104" ry="62" stroke-opacity="0.42" transform="rotate(28)"/>
+      <ellipse rx="140" ry="28" stroke-opacity="0.3" transform="rotate(54)"/>
+      <ellipse rx="78" ry="22" stroke-opacity="0.55" transform="rotate(8)"/>
+    </g>
+    <circle cx="-118" cy="30" r="2.6" fill="#e9d3ab" transform="rotate(-16)"/>
+    <circle cx="105" cy="-38" r="1.8" fill="#e9d3ab"/>
+    <circle cx="55" cy="80" r="1.5" fill="#d8b273" opacity="0.8"/>
+    <circle cx="-60" cy="-72" r="1.2" fill="#f2d49a" opacity="0.8"/>
+    <circle cx="130" cy="18" r="1" fill="#f2d49a" opacity="0.6"/>
+  </g>
+
+  <text x="200" y="540" text-anchor="middle" fill="#e6cfaa" font-family="Georgia, 'Times New Roman', serif" font-size="11.5" font-style="italic" opacity="0.85">Where did the universe come from?</text>
+  <text x="200" y="563" text-anchor="middle" fill="#cfa563" font-family="Helvetica, Arial, sans-serif" font-size="8" letter-spacing="3.1">FOXGLOVE · SCIENCE</text>
+
+  <rect width="400" height="600" filter="url(#grain)" opacity="0.05"/>
+  <rect x="0" y="0" width="28" height="600" fill="url(#spine)"/>
+</svg>

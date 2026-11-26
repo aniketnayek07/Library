@@ -1,0 +1,53 @@
+# Dependencies and build output
+node_modules
+**/dist
+dist-ssr
+*.tsbuildinfo
+*.local
+.vite
+**/.vite
+
+# Logs and tooling caches
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+.eslintcache
+
+# Environment files
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# Local databases, dumps, and exports (persistent data must not be committed)
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.dump
+*.bson
+server/data/*
+!server/data/.gitkeep
+backups/
+dump/
+
+# Test output
+coverage/
+test-results/
+playwright-report/
+
+# OS / editors
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+Thumbs.db
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

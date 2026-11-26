@@ -1,0 +1,28 @@
+{
+  "name": "foxglove-library",
+  "description": "Foxglove Library reading challenge — full-stack monorepo.",
+  "private": true,
+  "version": "1.1.0",
+  "workspaces": [
+    "client",
+    "server",
+    "shared"
+  ],
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "scripts": {
+    "dev": "npm run build:shared && concurrently -k -n shared,server,client -c green,blue,magenta \"npm:dev:shared\" \"npm:dev:server\" \"npm:dev:client\"",
+    "dev:shared": "npm run dev -w @foxglove/shared",
+    "dev:server": "npm run dev -w @foxglove/server",
+    "dev:client": "npm run dev -w @foxglove/client",
+    "clean": "node scripts/clean.mjs",
+    "build:shared": "npm run build -w @foxglove/shared",
+    "build": "npm run build:shared && npm run build -w @foxglove/server && npm run build -w @foxglove/client",
+    "test": "npm run build:shared && npm run test -w @foxglove/client && npm run test -w @foxglove/server",
+    "lint": "npm run lint -w @foxglove/client && npm run lint -w @foxglove/server"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.7"
+  }
+}

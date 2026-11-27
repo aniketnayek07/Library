@@ -82,6 +82,7 @@ describe("shared-platform setup", () => {
       videoProgress: 0,
       contributions: 0,
       auditLog: 0,
+      authSessions: 0,
       systemMeta: 1,
     });
 

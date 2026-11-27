@@ -52,14 +52,6 @@ export const SHARED_INDEX_DEFINITIONS: readonly SharedIndexDefinition[] = [
   {
     collection: "users",
     index: {
-      name: "uniq_users_clerk_user_id",
-      key: { clerkUserId: 1 },
-      unique: true,
-    },
-  },
-  {
-    collection: "users",
-    index: {
       name: "uniq_users_email_normalized",
       key: { emailNormalized: 1 },
       unique: true,
@@ -148,6 +140,43 @@ export const SHARED_INDEX_DEFINITIONS: readonly SharedIndexDefinition[] = [
       partialFilterExpression: {
         "proposedBook.catalogWorkKey": { $type: "string" },
       },
+    },
+  },
+  {
+    collection: "auth_sessions",
+    index: {
+      name: "uniq_auth_sessions_refresh_token_hash",
+      key: { refreshTokenHash: 1 },
+      unique: true,
+    },
+  },
+  {
+    collection: "auth_sessions",
+    index: {
+      name: "idx_auth_sessions_user_created_at",
+      key: { userId: 1, createdAt: -1 },
+    },
+  },
+  {
+    collection: "auth_sessions",
+    index: {
+      name: "idx_auth_sessions_idle_expiry",
+      key: { idleExpiresAt: 1 },
+    },
+  },
+  {
+    collection: "auth_sessions",
+    index: {
+      name: "idx_auth_sessions_family_revoked",
+      key: { tokenFamilyId: 1, revokedAt: 1 },
+    },
+  },
+  {
+    collection: "auth_sessions",
+    index: {
+      name: "ttl_auth_sessions_absolute_expiry",
+      key: { absoluteExpiresAt: 1 },
+      expireAfterSeconds: 0,
     },
   },
   {

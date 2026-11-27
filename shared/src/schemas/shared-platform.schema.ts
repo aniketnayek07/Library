@@ -29,18 +29,6 @@ export const platformUserIdSchema = z
 
 export type PlatformUserId = z.infer<typeof platformUserIdSchema>;
 
-export const clerkUserIdSchema = z
-  .string()
-  .trim()
-  .min(1, "clerkUserId is required.")
-  .max(160, "clerkUserId is too long.")
-  .regex(
-    /^[A-Za-z0-9_-]+$/,
-    "clerkUserId may only contain letters, numbers, underscores, and hyphens.",
-  );
-
-export type ClerkUserId = z.infer<typeof clerkUserIdSchema>;
-
 export const videoIdSchema = z
   .string()
   .trim()
@@ -244,7 +232,7 @@ export type PersonalBookResponse = z.infer<
   typeof personalBookResponseSchema
 >;
 
-export const userRoleSchema = z.enum(["member", "admin"]);
+export const userRoleSchema = z.enum(["member", "moderator", "admin"]);
 
 export type UserRole = z.infer<typeof userRoleSchema>;
 
@@ -260,7 +248,6 @@ export const userProfileSchema = z
       .trim()
       .min(1, "displayName is required.")
       .max(200, "displayName is too long."),
-    avatarUrl: z.url().nullable(),
     role: userRoleSchema,
     status: userStatusSchema,
     createdAt: z.iso.datetime(),
@@ -270,6 +257,81 @@ export const userProfileSchema = z
   .strict();
 
 export type UserProfile = z.infer<typeof userProfileSchema>;
+
+export const authEmailSchema = z
+  .string()
+  .trim()
+  .max(320, "email is too long.")
+  .transform((value) => value.toLowerCase())
+  .pipe(z.email("Enter a valid email address."));
+
+export const authPasswordSchema = z
+  .string()
+  .min(12, "Password must be at least 12 characters.")
+  .max(128, "Password must be 128 characters or fewer.");
+
+export const authDisplayNameSchema = z
+  .string()
+  .trim()
+  .min(2, "Display name must be at least 2 characters.")
+  .max(200, "Display name is too long.");
+
+export const registerRequestSchema = z
+  .object({
+    email: authEmailSchema,
+    password: authPasswordSchema,
+    displayName: authDisplayNameSchema,
+  })
+  .strict();
+
+export type RegisterRequest = z.infer<typeof registerRequestSchema>;
+
+export const loginRequestSchema = z
+  .object({
+    email: authEmailSchema,
+    password: z.string().min(1, "Password is required.").max(128),
+  })
+  .strict();
+
+export type LoginRequest = z.infer<typeof loginRequestSchema>;
+
+export const meProfileSchema = z
+  .object({
+    id: platformUserIdSchema,
+    email: authEmailSchema,
+    displayName: authDisplayNameSchema,
+    emailVerified: z.boolean(),
+    role: userRoleSchema,
+    status: userStatusSchema,
+    createdAt: z.iso.datetime(),
+    updatedAt: z.iso.datetime(),
+    lastSeenAt: z.iso.datetime().nullable(),
+  })
+  .strict();
+
+export type MeProfile = z.infer<typeof meProfileSchema>;
+
+export const meProfileResponseSchema = z
+  .object({
+    data: meProfileSchema,
+  })
+  .strict();
+
+export type MeProfileResponse = z.infer<typeof meProfileResponseSchema>;
+
+export const authSessionResponseSchema = z
+  .object({
+    data: z
+      .object({
+        accessToken: z.string().min(1),
+        expiresAt: z.iso.datetime(),
+        user: meProfileSchema,
+      })
+      .strict(),
+  })
+  .strict();
+
+export type AuthSessionResponse = z.infer<typeof authSessionResponseSchema>;
 
 export const contributionStatusSchema = z.enum([
   "pending",
@@ -353,6 +415,7 @@ export const sharedDatabaseCountsSchema = z
     videoProgress: z.number().int().nonnegative(),
     contributions: z.number().int().nonnegative(),
     auditLog: z.number().int().nonnegative(),
+    authSessions: z.number().int().nonnegative(),
     systemMeta: z.number().int().nonnegative(),
   })
   .strict();

@@ -6,10 +6,13 @@ printed library pamphlet rather than an admin dashboard.
 
 ![Foxglove Library preview](docs/preview.jpg)
 
-> **Build status:** Phase 10B shared-platform data foundation is complete; the
-> legacy single-reader application remains operational. The shared platform has
-> an empty initial catalogue, separate per-user data contracts, explicit setup,
-> and no automatic seeding or legacy data import. My Shelf now presents Fiction
+> **Build status:** Phase 10C self-managed authentication foundation is complete;
+> the legacy single-reader application remains operational and does not
+> initialize shared auth. The shared platform has an empty initial catalogue,
+> separate per-user data contracts, MongoDB-backed members and sessions,
+> Argon2id passwords, short-lived JWTs, HttpOnly refresh cookies, explicit
+> setup, and no automatic seeding or legacy data import. My Shelf now presents
+> Fiction
 > and Non-Fiction in one interactive spine-first 3D wooden bookshelf, with
 > varied book proportions, natural shelf rows, and a cover reveal on selection,
 > while preserving the existing reading-log dialog and progress flow. The
@@ -131,10 +134,14 @@ migrated database no longer depends on a local SQLite file.
 `OPEN_LIBRARY_CONTACT_EMAIL` is optional. When set, it is included in the
 descriptive User-Agent sent to Open Library; no contact details are hardcoded.
 
-### Shared-platform data foundation
+### Shared-platform data foundation and authentication
 
-Phase 10B adds a separate shared-platform data layer. It is disabled by default
-and does not alter the legacy single-reader startup path.
+Phase 10B added the separate shared-platform data layer, and Phase 10C adds
+self-managed email/password authentication. No external identity provider is
+used. Shared mode is disabled by default and does not alter the legacy
+single-reader startup path.
+
+Backend shared-platform variables:
 
 ```env
 SHARED_PLATFORM=true
@@ -142,7 +149,40 @@ SHARED_MONGODB_URI=mongodb+srv://foxglove_shared_app:YOUR_DB_PASSWORD@cluster0.x
 SHARED_MONGODB_DB=foxglove_shared_library
 SHARED_PORT=4001
 SHARED_CORS_ORIGIN=http://localhost:5173
+AUTH_JWT_SECRET=replace-with-at-least-32-random-characters
+AUTH_JWT_ISSUER=foxglove-library
+AUTH_JWT_AUDIENCE=foxglove-shared-api
+AUTH_ACCESS_TOKEN_TTL=900
+AUTH_REFRESH_IDLE_TTL=604800
+AUTH_REFRESH_ABSOLUTE_TTL=2592000
+AUTH_COOKIE_SECURE=false
+AUTH_COOKIE_SAME_SITE=lax
+AUTH_COOKIE_NAME=foxglove_refresh
+AUTH_ALLOWED_ORIGINS=http://localhost:5173
 ```
+
+Frontend shared-platform variables:
+
+```env
+VITE_SHARED_PLATFORM=true
+VITE_SHARED_API_BASE_URL=/api/v1
+VITE_SHARED_API_PROXY_TARGET=http://localhost:4001
+```
+
+`AUTH_JWT_SECRET` is server-only and must never use a `VITE_` prefix. It must be
+at least 256 bits (32 characters) of random material from the backend
+environment; the app has no default secret. `AUTH_ALLOWED_ORIGINS` is a
+comma-separated allowlist of frontend origins allowed to call cookie-auth
+routes, and it is checked in addition to CORS. `AUTH_COOKIE_SAME_SITE=none`
+requires `AUTH_COOKIE_SECURE=true`, and production always requires secure
+cookies.
+
+Token lifetimes default to a 15-minute access JWT, a 7-day sliding refresh
+idle limit, and a 30-day absolute refresh limit. `AUTH_REFRESH_IDLE_TTL` must be
+shorter than `AUTH_REFRESH_ABSOLUTE_TTL`. Passwords are hashed with Argon2id
+(`m=19456 KiB`, `t=2`, `p=1`) using the Rust-backed `@node-rs/argon2` package;
+the service and its benchmark note live under
+`server/src/shared-platform/auth/`.
 
 `SHARED_MONGODB_DB` must be exactly `foxglove_shared_library`. The shared runtime
 refuses `foxglove_library` and unapproved database names. It never reads or
@@ -157,15 +197,45 @@ npm run setup:shared -- --confirm-shared-db
 On npm 11, use an extra separator if npm warns about an unknown config:
 `npm run setup:shared -- -- --confirm-shared-db`.
 
-This creates empty collections and indexes plus a `system_meta` setup marker. It
-inserts zero books, users, progress records, video records, contributions, or
-audit events. Application startup validates the setup marker and indexes but
-never creates schema, seeds books, repairs setup, or runs migrations. The public
-catalogue remains empty until the future contribution approval workflow.
+This creates the required collections and indexes, including `auth_sessions`,
+plus a `system_meta` setup marker. It inserts zero books, users, sessions,
+progress records, video records, contributions, or audit events. Application
+startup validates the setup marker and indexes but never creates schema, seeds
+books, repairs setup, or runs migrations. The public catalogue remains empty
+until the future contribution approval workflow.
 
 If setup is missing, the shared startup fails with instructions to run the setup
 command. The legacy app continues to use `MONGODB_URI` and `MONGODB_DB` when
 `SHARED_PLATFORM` is false.
+
+Shared-mode authentication endpoints:
+
+| Method | Endpoint | Behaviour |
+| --- | --- | --- |
+| `GET` | `/api/health` | Public health check |
+| `POST` | `/api/v1/auth/register` | Creates a `member` account, hashes the password, starts a session |
+| `POST` | `/api/v1/auth/login` | Verifies credentials and starts a session |
+| `POST` | `/api/v1/auth/refresh` | Rotates the refresh token and returns a new access JWT |
+| `POST` | `/api/v1/auth/logout` | Revokes the current session and clears the refresh cookie |
+| `GET` | `/api/v1/me` | Requires a valid Bearer access JWT; returns the caller's profile |
+
+Registration and login return the access token in JSON for in-memory use by the
+frontend and set the refresh token only as an HttpOnly, path-scoped cookie
+(`/api/v1/auth`). Refresh and logout require an exact allowed `Origin` and the
+`X-Foxglove-CSRF: 1` header. Refresh tokens are random secrets stored only as
+SHA-256 hashes in the `auth_sessions` collection; each refresh rotates the
+secret, and reuse outside a short concurrency grace window revokes the token
+family. Suspended or deleted accounts receive a generic login failure until the
+password is verified, then `403 ACCOUNT_UNAVAILABLE`. Registration always
+assigns `member`; the API never accepts a client-supplied role, status, or user
+ID. `GET /api/v1/me` returns `401 UNAUTHENTICATED` without a valid token and
+does not create a user.
+
+Roles are `member`, `moderator`, and `admin`. No admin bootstrap endpoint or
+default admin account exists. Email verification and password-reset delivery
+are intentionally deferred until an email provider and complete token workflow
+exist; the API does not claim to support them. Rate limiting and broader
+security headers are deferred to Phase 10G.
 
 ### Production / Render configuration
 
@@ -188,17 +258,48 @@ OPEN_LIBRARY_TIMEOUT_MS=8000
 CATALOG_CACHE_TTL_MS=300000
 ```
 
-Build-time client variable:
+Build-time legacy client variable:
 
 ```env
 VITE_API_BASE_URL=https://your-api.example.com/api
 ```
 
-`VITE_API_PROXY_TARGET` is development-only. `/api/health` is the health endpoint.
-The static service must serve the public video and cover assets from
-`client/dist`. No authentication or rate limiting is currently implemented, so
-the deployment is a single shared reading log and should not be treated as a
-multi-user private service without adding access control.
+Shared-platform Render services should use separate environment values:
+
+```env
+SHARED_PLATFORM=true
+SHARED_MONGODB_URI=mongodb+srv://foxglove_shared_app:YOUR_DB_PASSWORD@cluster0.xxxxx.mongodb.net/?retryWrites=true&w=majority
+SHARED_MONGODB_DB=foxglove_shared_library
+SHARED_PORT=10000
+SHARED_CORS_ORIGIN=https://your-shared-frontend.example.com
+AUTH_JWT_SECRET=generate-at-least-32-random-characters
+AUTH_JWT_ISSUER=foxglove-library
+AUTH_JWT_AUDIENCE=foxglove-shared-api
+AUTH_ACCESS_TOKEN_TTL=900
+AUTH_REFRESH_IDLE_TTL=604800
+AUTH_REFRESH_ABSOLUTE_TTL=2592000
+AUTH_COOKIE_SECURE=true
+AUTH_COOKIE_SAME_SITE=lax
+AUTH_COOKIE_NAME=foxglove_refresh
+AUTH_ALLOWED_ORIGINS=https://your-shared-frontend.example.com
+```
+
+```env
+VITE_SHARED_PLATFORM=true
+VITE_SHARED_API_BASE_URL=https://your-shared-api.example.com/api/v1
+```
+
+Store `AUTH_JWT_SECRET` as a backend secret. If the API and frontend are on
+different sites, use `AUTH_COOKIE_SAME_SITE=none` together with
+`AUTH_COOKIE_SECURE=true` and add the frontend origin to both
+`SHARED_CORS_ORIGIN` and `AUTH_ALLOWED_ORIGINS`.
+
+`VITE_API_PROXY_TARGET` and `VITE_SHARED_API_PROXY_TARGET` are development-only.
+`/api/health` is the health endpoint. The static service must serve the public
+video and cover assets from `client/dist`. Authentication is implemented only in
+the shared-platform path; rate limiting and broader security hardening remain
+future work. The legacy single-reader path remains unchanged and should not be
+exposed as a public multi-user service.
 
 ### Migrating existing SQLite data
 
@@ -601,8 +702,9 @@ circular dependencies.
 React Hook Form, Zod, Axios, Sonner, Fontsource variable fonts. Vitest + Testing
 Library with happy-dom for client tests.
 
-**Backend:** Node.js, Express 5, TypeScript, Zod, MongoDB Node.js driver, Axios,
-dotenv, CORS. Vitest + Supertest with `mongodb-memory-server` for tests.
+**Backend:** Node.js 22, Express 5, TypeScript, Zod, MongoDB Node.js driver,
+Axios, dotenv, CORS, `@node-rs/argon2`, `jose`. Vitest + Supertest with
+`mongodb-memory-server` for tests.
 
 **Database:** MongoDB Atlas, configurable URI/database name, persistent
 collections and indexes.
@@ -613,23 +715,41 @@ collections and indexes.
 npm test
 ```
 
-The current suite contains **36 test files / 280 tests**: 17 client files / 119
-tests, 18 server files / 158 tests, and 3 development-preflight tests. Server
+The current suite contains **40 test files / 325 tests**: 20 client files / 144
+tests, 19 server files / 178 tests, and 3 development-preflight tests. Server
 tests use an isolated in-memory MongoDB database, reconnect against the same test
 database for persistence checks, and mock Open Library clients/HTTP responses for
 all catalogue tests. Client tests cover the API adapter, live statistics,
 response/error parsing, provider save behavior, video progress
 restoration/queueing, Explore search and pagination, inline search feedback, the
 catalogue details modal, the add-to-shelf flow, the legacy shelf carousel tests,
-cover fallbacks, the skip link, the accessible progress slider, and the 3D shelf’s
+cover fallbacks, the skip link, the accessible progress slider, the 3D shelf’s
 fiction/non-fiction classification, empty compartments, duplicate suppression,
-new-book reveal, modal reuse, keyboard activation, and cover fallback.
+new-book reveal, modal reuse, keyboard activation, cover fallback, shared-mode
+configuration, auth loading/signed-out/signed-in states, native sign-up and
+sign-in forms, password visibility, signed-out Sign In/Get Started navigation,
+the signed-in profile menu, mobile auth navigation, sign-out, in-memory token
+attachment, and single-flight refresh.
 Development tests cover port detection and redaction of process command lines.
 Phase 10B tests
 cover empty setup, marker and index verification, idempotent setup, rejection of
 pre-existing data, legacy-database refusal, remote confirmation gating,
 per-user progress uniqueness, public projections, contribution/book separation,
 and startup validation without seeding.
+
+Phase 10C authentication coverage includes Argon2id password storage, duplicate
+normalized-email rejection, generic invalid-credential responses, suspended and
+deleted account handling, member-default roles, preservation of existing admin
+roles, rejection of client-supplied identity and roles, missing/expired/wrong-
+signature/wrong-issuer/wrong-audience JWT rejection, protected profile access,
+refresh rotation, old-token replay revocation, concurrent refresh grace
+handling, idle expiry, logout revocation, and Origin/CSRF checks. Coverage also
+includes the `auth_sessions` collection in setup, verification, indexes, and
+startup counts. Frontend coverage includes shared-mode configuration
+validation, auth loading, signed-out entry points, native sign-up/sign-in forms,
+client/server validation parity, password visibility, signed-in membership
+display, signed-out and profile navigation, responsive auth menus, sign-out,
+in-memory access tokens, and single-flight refresh with one retry.
 
 Hardening coverage includes CORS preflight/GET/POST/PUT, client/server timeout
 distinctions, environment validation, and field-by-field SQLite→MongoDB migration
@@ -776,14 +896,18 @@ npm run build
 | 9 | Full application testing, integration audit, and development reliability | Complete |
 | 10A | Multi-user public platform architecture and empty-catalogue amendment | Complete |
 | 10B | Shared-platform data foundation: contracts, repositories, empty setup, isolation guards | Complete |
-| 10C | Authentication and admin bootstrap | Next |
+| 10C | Self-managed email/password authentication, Argon2id, JWT access tokens, rotating HttpOnly refresh sessions, protected `/api/v1/me`, native shared frontend auth | Complete |
+| 10D | Public catalogue and shared reading experience | Next |
 
 ## Notes
 
 Foxglove Library is fictional. The newsletter remains a front-end demo and sends
-no email. No authentication is introduced; the API is a single shared library
-reading log. Explore calls the existing catalogue endpoint and uses the existing
-add-book API to save selected works to My Shelf. The current Open Library work
+no email. The legacy app remains a single-reader shared library reading log. The
+shared-platform path uses first-party email/password authentication with
+Argon2id hashes, short-lived JWT access tokens, and MongoDB-backed refresh
+sessions; email verification, password reset, and rate limiting remain
+deferred. Public catalogue and contribution routes remain for later phases. Explore calls the existing catalogue endpoint and uses the
+existing add-book API to save selected works to My Shelf. The current Open Library work
 response does not include publisher, page count, or language, so the details
 modal reports those fields as not available and the add flow asks the reader for
 a page count rather than inventing one. Video saves triggered by page hiding or

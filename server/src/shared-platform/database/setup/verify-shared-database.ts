@@ -59,6 +59,15 @@ export async function verifySharedIndexes(db: Db): Promise<void> {
         `${collection}: index ${index.name} has a different partial filter`,
       );
     }
+
+    if (
+      (found.expireAfterSeconds ?? null) !==
+      (index.expireAfterSeconds ?? null)
+    ) {
+      problems.push(
+        `${collection}: index ${index.name} has a different expiry setting`,
+      );
+    }
   }
 
   if (problems.length > 0) {
@@ -88,6 +97,7 @@ export async function readSharedDatabaseCounts(db: Db) {
     videoProgress,
     contributions,
     auditLog,
+    authSessions,
     systemMeta,
   ] = await Promise.all([
     collections.books.countDocuments(),
@@ -96,6 +106,7 @@ export async function readSharedDatabaseCounts(db: Db) {
     collections.videoProgress.countDocuments(),
     collections.contributions.countDocuments(),
     collections.auditLog.countDocuments(),
+    collections.authSessions.countDocuments(),
     collections.systemMeta.countDocuments(),
   ]);
 
@@ -106,6 +117,7 @@ export async function readSharedDatabaseCounts(db: Db) {
     videoProgress,
     contributions,
     auditLog,
+    authSessions,
     systemMeta,
   };
 }

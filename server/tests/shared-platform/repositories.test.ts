@@ -271,11 +271,11 @@ describe("shared-platform contributions, audit and users repositories", () => {
 
     await repository.insert({
       _id: "usr_test_member",
-      clerkUserId: "clerk_user_1",
       email: "member@example.com",
       emailNormalized: "member@example.com",
       displayName: "Test Member",
-      avatarUrl: null,
+      passwordHash: "$argon2id$v=19$m=19456,t=2,p=1$dGVzdA$dGVzdA",
+      emailVerified: false,
       role: "member",
       status: "active",
       createdAt: TIMESTAMP,
@@ -285,7 +285,7 @@ describe("shared-platform contributions, audit and users repositories", () => {
     });
 
     await expect(
-      repository.findByClerkUserId("clerk_user_1"),
+      repository.findByEmailNormalized("member@example.com"),
     ).resolves.toMatchObject({ _id: "usr_test_member", role: "member" });
 
     await expect(

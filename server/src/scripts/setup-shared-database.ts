@@ -1,4 +1,4 @@
-import { loadSharedEnv } from "../shared-platform/config/env.js";
+import { loadSharedDatabaseEnv } from "../shared-platform/config/env.js";
 import { setupSharedDatabase } from "../shared-platform/database/setup/setup-shared-database.js";
 
 async function main() {
@@ -13,7 +13,7 @@ async function main() {
     return;
   }
 
-  const env = loadSharedEnv();
+  const env = loadSharedDatabaseEnv();
   const report = await setupSharedDatabase({
     uri: env.SHARED_MONGODB_URI,
     databaseName: env.SHARED_MONGODB_DB,

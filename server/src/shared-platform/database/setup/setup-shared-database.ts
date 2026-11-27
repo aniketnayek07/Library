@@ -58,6 +58,7 @@ async function inspectBeforeSetup(
     ["video_progress", counts.videoProgress],
     ["contributions", counts.contributions],
     ["audit_log", counts.auditLog],
+    ["auth_sessions", counts.authSessions],
     ["system_meta", counts.systemMeta],
   ];
 

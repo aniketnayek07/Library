@@ -3,6 +3,7 @@ import { MongoClient as MongoClientConstructor } from "mongodb";
 
 import type {
   AuditLogDocument,
+  AuthSessionDocument,
   BookDocument,
   ContributionDocument,
   ReadingProgressDocument,
@@ -18,6 +19,7 @@ export const SHARED_COLLECTION_NAMES = {
   videoProgress: "video_progress",
   contributions: "contributions",
   auditLog: "audit_log",
+  authSessions: "auth_sessions",
   systemMeta: "system_meta",
 } as const;
 
@@ -34,6 +36,7 @@ export interface SharedPlatformCollections {
   videoProgress: Collection<VideoProgressDocument>;
   contributions: Collection<ContributionDocument>;
   auditLog: Collection<AuditLogDocument>;
+  authSessions: Collection<AuthSessionDocument>;
   systemMeta: Collection<SystemMetaDocument>;
 }
 
@@ -59,6 +62,9 @@ export function buildSharedCollections(db: Db): SharedPlatformCollections {
     ),
     auditLog: db.collection<AuditLogDocument>(
       SHARED_COLLECTION_NAMES.auditLog,
+    ),
+    authSessions: db.collection<AuthSessionDocument>(
+      SHARED_COLLECTION_NAMES.authSessions,
     ),
     systemMeta: db.collection<SystemMetaDocument>(
       SHARED_COLLECTION_NAMES.systemMeta,

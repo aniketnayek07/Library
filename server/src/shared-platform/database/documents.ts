@@ -34,19 +34,40 @@ export interface BookDocument {
 
 export interface UserDocument {
   _id: string;
-  clerkUserId: string;
-  email: string | null;
-  emailNormalized: string | null;
+  email: string;
+  emailNormalized: string;
   displayName: string;
-  avatarUrl: string | null;
+  passwordHash: string;
+  emailVerified: boolean;
 
-  role: "member" | "admin";
+  role: "member" | "moderator" | "admin";
   status: "active" | "suspended" | "deleted";
 
   createdAt: string;
   updatedAt: string;
   lastSeenAt: string | null;
   deletedAt: string | null;
+}
+
+export interface RotatedRefreshToken {
+  hash: string;
+  rotatedAt: Date;
+}
+
+export interface AuthSessionDocument {
+  _id: string;
+  userId: string;
+  tokenFamilyId: string;
+  refreshTokenHash: string;
+  previousRefreshTokenHashes: RotatedRefreshToken[];
+  createdAt: Date;
+  lastUsedAt: Date;
+  idleExpiresAt: Date;
+  absoluteExpiresAt: Date;
+  revokedAt: Date | null;
+  revokedReason: "logout" | "replay" | "expired" | "replaced" | null;
+  userAgentHash: string | null;
+  ipHash: string | null;
 }
 
 export interface ReadingProgressDocument {
@@ -114,6 +135,7 @@ export interface SystemMetaDocument {
 }
 
 export type NewUserDocument = UserDocument;
+export type NewAuthSessionDocument = Omit<AuthSessionDocument, "_id">;
 export type NewReadingProgressDocument = Omit<
   ReadingProgressDocument,
   "_id"

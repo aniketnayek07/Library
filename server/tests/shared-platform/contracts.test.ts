@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import {
   auditEventSchema,
+  authEmailSchema,
+  authPasswordSchema,
   contributionSchema,
+  loginRequestSchema,
+  meProfileSchema,
+  registerRequestSchema,
   personalBookSchema,
   publicBookSchema,
   readingProgressSchema,
@@ -118,7 +123,6 @@ describe("shared-platform public contracts", () => {
     const profile = {
       id: "usr_test_member",
       displayName: "Test Member",
-      avatarUrl: null,
       role: "member",
       status: "active",
       createdAt: TIMESTAMP,
@@ -131,6 +135,53 @@ describe("shared-platform public contracts", () => {
       userProfileSchema.safeParse({
         ...profile,
         email: "private@example.com",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("normalizes registration input and rejects role escalation", () => {
+    const parsed = registerRequestSchema.parse({
+      email: "Reader@Example.com",
+      displayName: "  Test Reader  ",
+      password: "correct horse battery staple",
+    });
+
+    expect(parsed.email).toBe("reader@example.com");
+    expect(parsed.displayName).toBe("Test Reader");
+    expect(authEmailSchema.safeParse("not-an-email").success).toBe(false);
+    expect(authPasswordSchema.safeParse("short").success).toBe(false);
+    expect(
+      registerRequestSchema.safeParse({
+        ...parsed,
+        role: "admin",
+      }).success,
+    ).toBe(false);
+    expect(
+      loginRequestSchema.safeParse({
+        email: "Reader@Example.com",
+        password: "password",
+      }).success,
+    ).toBe(true);
+  });
+
+  it("validates the signed-in member profile including moderator roles", () => {
+    const profile = {
+      id: "usr_test_member",
+      displayName: "Test Member",
+      email: "member@example.com",
+      emailVerified: false,
+      role: "moderator",
+      status: "active",
+      createdAt: TIMESTAMP,
+      updatedAt: TIMESTAMP,
+      lastSeenAt: TIMESTAMP,
+    };
+
+    expect(meProfileSchema.safeParse(profile).success).toBe(true);
+    expect(
+      meProfileSchema.safeParse({
+        ...profile,
+        role: "owner",
       }).success,
     ).toBe(false);
   });
@@ -222,6 +273,7 @@ describe("shared-platform contribution and audit contracts", () => {
         videoProgress: 0,
         contributions: 0,
         auditLog: 0,
+        authSessions: 0,
         systemMeta: 1,
       },
     };

@@ -1,10 +1,7 @@
 import type { SharedDatabaseSetupStatus } from "@foxglove/shared";
-import express, {
-  type NextFunction,
-  type Request,
-  type Response,
-} from "express";
 
+import { createSharedPlatformApp } from "./app.js";
+import type { AuthConfig } from "./auth/types.js";
 import { loadSharedEnv } from "./config/env.js";
 import {
   createSharedPlatformDatabase,
@@ -18,65 +15,6 @@ export async function validateSharedPlatformStartup(
 ): Promise<SharedDatabaseSetupStatus> {
   await pingSharedDatabase(database);
   return verifySharedDatabase(database);
-}
-
-export function createSharedPlatformApp(
-  database: Pick<SharedPlatformDatabase, "db" | "databaseName">,
-) {
-  const app = express();
-
-  app.disable("x-powered-by");
-
-  app.get("/api/health", async (_req, res) => {
-    try {
-      await pingSharedDatabase(database);
-      res.json({
-        data: {
-          status: "ok",
-          database: "connected",
-          mode: "shared",
-          setup: "complete",
-        },
-      });
-    } catch {
-      res.status(503).json({
-        error: {
-          code: "DATABASE_UNAVAILABLE",
-          message: "The shared library database is unavailable.",
-        },
-      });
-    }
-  });
-
-  app.use((req, res) => {
-    res.status(404).json({
-      error: {
-        code: "NOT_FOUND",
-        message: `Route ${req.method} ${req.originalUrl} was not found.`,
-      },
-    });
-  });
-
-  app.use(
-    (
-      error: unknown,
-      _req: Request,
-      res: Response,
-      _next: NextFunction,
-    ) => {
-      if (res.headersSent) return;
-
-      console.error("Unhandled shared-platform error:", error);
-      res.status(500).json({
-        error: {
-          code: "INTERNAL_ERROR",
-          message: "An unexpected server error occurred.",
-        },
-      });
-    },
-  );
-
-  return app;
 }
 
 export async function startSharedPlatform(): Promise<void> {
@@ -95,7 +33,24 @@ export async function startSharedPlatform(): Promise<void> {
     throw error;
   }
 
-  const app = createSharedPlatformApp(database);
+  const authConfig: AuthConfig = {
+    jwtSecret: env.AUTH_JWT_SECRET,
+    issuer: env.AUTH_JWT_ISSUER,
+    audience: env.AUTH_JWT_AUDIENCE,
+    accessTokenTtlSeconds: env.AUTH_ACCESS_TOKEN_TTL,
+    refreshIdleTtlSeconds: env.AUTH_REFRESH_IDLE_TTL,
+    refreshAbsoluteTtlSeconds: env.AUTH_REFRESH_ABSOLUTE_TTL,
+    cookieName: env.AUTH_COOKIE_NAME,
+    cookieSecure: env.AUTH_COOKIE_SECURE,
+    cookieSameSite: env.AUTH_COOKIE_SAME_SITE,
+    allowedOrigins: env.AUTH_ALLOWED_ORIGINS,
+  };
+  const app = createSharedPlatformApp({
+    database,
+    authConfig,
+    corsOrigin: env.SHARED_CORS_ORIGIN,
+  });
+
   const server = app.listen(env.SHARED_PORT, () => {
     console.log(
       `Foxglove shared platform API listening on http://localhost:${env.SHARED_PORT}`,

@@ -13,9 +13,9 @@ export async function startLegacyApplication(): Promise<void> {
   await checkDatabase(db);
 
   const app = createApp({ db });
-  const server = app.listen(env.PORT, () => {
+  const server = app.listen(env.PORT, "0.0.0.0", () => {
     console.log(
-      `Foxglove Library API listening on http://localhost:${env.PORT}`,
+      `Foxglove Library API listening on http://0.0.0.0:${env.PORT}`,
     );
     console.log(`MongoDB database: ${resolveDatabaseName()}`);
   });

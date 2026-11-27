@@ -191,35 +191,68 @@ command. The legacy app continues to use `MONGODB_URI` and `MONGODB_DB` when
 
 ### Production / Render configuration
 
-Use a Node 22 web service for the API and a static site for the Vite build. The
-API service runs `node dist/index.js`; the static service publishes
-`client/dist`. If both are on separate domains, build the client with an absolute
-API URL and allow that frontend origin in CORS.
+The recommended deployment is a **single Docker web service** that serves both
+the React frontend and the Express API from one container and one URL. This is
+also the optional Docker bonus.
 
-API service variables:
+#### Build and run the Docker image
+
+```bash
+docker build --pull -t foxglove-library:local .
+docker run --rm --name foxglove-library-local -p 4199:4199 \
+  --env-file server/.env \
+  -e NODE_ENV=production \
+  -e PORT=4199 \
+  -e CORS_ORIGIN="http://localhost:4199" \
+  foxglove-library:local
+```
+
+Open `http://localhost:4199`. The container serves `client/dist` and `/api`
+together. `/api/health` is the health endpoint. `server/.env` is read at runtime
+and is never copied into the image.
+
+The image is built in two stages:
+
+1. Node 22 builds `shared`, `server`, and `client`.
+2. The runtime image contains production dependencies, the compiled server,
+   the shared package, and the built client.
+
+The default Docker command is `node server/dist/index.js`.
+
+#### Deploy the image on Render
+
+Create a **Docker Web Service** from the repository:
+
+- Dockerfile path: `./Dockerfile`
+- Render supplies `PORT` automatically.
+- Health check path: `/api/health`
+- Environment variables:
 
 ```env
 NODE_ENV=production
-PORT=10000
 MONGODB_URI=mongodb+srv://foxglove_app:YOUR_DB_PASSWORD@cluster0.xxxxx.mongodb.net/?retryWrites=true&w=majority
 MONGODB_DB=foxglove_library
-CORS_ORIGIN=https://your-frontend.example.com
+CORS_ORIGIN=https://your-service.onrender.com
 OPEN_LIBRARY_BASE_URL=https://openlibrary.org
 OPEN_LIBRARY_CONTACT_EMAIL=
-OPEN_LIBRARY_TIMEOUT_MS=8000
-CATALOG_CACHE_TTL_MS=300000
 ```
 
-Build-time client variable:
+Add the Render host to MongoDB Atlas Network Access. The frontend is built with
+`VITE_API_BASE_URL=/api`, so it calls the same origin and no separate frontend
+service is needed.
 
-```env
-VITE_API_BASE_URL=https://your-api.example.com/api
-```
+#### Alternative: two services
 
-`VITE_API_PROXY_TARGET` is development-only. `/api/health` is the health endpoint.
-The static service must serve the public video and cover assets from
-`client/dist`. Rate limiting and broader security hardening remain future work.
-The deployment is a single shared reading log.
+A two-service deployment is also supported:
+
+- Node 22 web service for the API, started with
+  `npm run start -w @foxglove/server`
+- Static site publishing `client/dist`
+- Build the client with `VITE_API_BASE_URL=https://your-api.example.com/api`
+- Set the API `CORS_ORIGIN` to the exact static-site URL
+
+`VITE_API_PROXY_TARGET` is development-only. Rate limiting and broader security
+hardening remain future work. The deployment is a single shared reading log.
 
 ### Migrating existing SQLite data
 

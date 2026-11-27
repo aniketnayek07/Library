@@ -1,7 +1,7 @@
 # Foxglove Library — Reading Challenge Tracker
 
 A full-stack reading companion for a fictional neighbourhood library: a personal
-shelf, two collections, one autumn season. The interface is designed like a
+shelf, three collections, one autumn season. The interface is designed like a
 printed library pamphlet rather than an admin dashboard.
 
 ![Foxglove Library preview](docs/preview.jpg)
@@ -17,9 +17,10 @@ printed library pamphlet rather than an admin dashboard.
 > search, filters, pagination, an individual book-details modal, and adding
 > catalogue books to My Shelf. Search reports loading, result counts, empty
 > results, and failures directly beside the search field. My Shelf presents
-> Fiction and Non-Fiction on a spine-first 3D wooden bookshelf with natural shelf
-> rows, varied book proportions, empty compartments, and automatic
-> reveal/highlight of newly added books. The add flow uses the existing
+> Fiction, Non-Fiction, and Finished on a spine-first 3D wooden bookshelf with
+> natural shelf rows, varied book proportions, empty compartments, and automatic
+> reveal/highlight of newly added books. Completing a book moves it into the
+> Finished compartment automatically. The add flow uses the existing
 > `POST /api/books` contract, requires a user-selected shelf, resolves the page
 > count from the selected Open Library edition, handles duplicates and uncertain
 > network outcomes, refreshes My Shelf from the backend, and updates statistics
@@ -243,6 +244,11 @@ The existing editorial experience is preserved and now reads from MongoDB:
   varied book heights, widths, depths, and leaning, cover-derived spine palettes,
   natural shelf rows, contact shadows, empty compartments, and newly added-book
   reveal.
+- Each reading list shows its own finished count (for example, `1 of 3 read`),
+  derived from the same backend reading log used by the shelf and progress panel.
+- Finished shelf collects every completed book automatically and removes it from
+  the Fiction/Non-Fiction compartments, so the book moves to the new section as
+  soon as its last page is recorded.
 - Newly added catalogue books are highlighted and brought into view in the correct
   bookshelf compartment after the backend confirms and refreshes the shelf.
 - Self-hosted 24-second welcome film with modal player, transcript, saved-position
@@ -844,6 +850,20 @@ metadata when available. The add flow never asks the reader for a page count;
 when no reliable edition count exists, the book is stored as unavailable and
 progress tracking explains why. Video saves triggered by page hiding or
 unloading are best-effort; browsers may cancel them.
+
+### AI-assisted development
+
+This project was developed with the help of an OpenCode AI coding agent
+(DeepSeek V4.1 Flash). It assisted with removing the unused authentication layer,
+extending the Open Library edition metadata integration, Explore duplicate
+filtering, the Finished shelf, development startup reliability, tests, and
+documentation.
+
+AI output was reviewed and validated rather than accepted without checking. One
+example: the page-count contract was verified with automated server tests and a
+live browser flow. For the 332-page Harry Potter edition, the details dialog, the
+stored shelf record, and the reading-progress slider all agreed on 332 pages, and
+a 333-page update was rejected.
 
 ### Verification databases
 

@@ -4,7 +4,7 @@ import { ArrowUpRight, LibraryBig } from "lucide-react";
 import { ShelfBook } from "@/components/books/ShelfBook";
 import { useReadingLog } from "@/context/reading-log-context";
 import { groupShelfBooks } from "@/lib/shelf";
-import type { Book, Category } from "@/types/reading";
+import type { Book, ShelfSection } from "@/types/reading";
 
 interface BookshelfProps {
   className?: string;
@@ -18,7 +18,7 @@ interface CompartmentCopy {
   emptyNote: string;
 }
 
-const COMPARTMENT_COPY: Record<Category, CompartmentCopy> = {
+const COMPARTMENT_COPY: Record<ShelfSection, CompartmentCopy> = {
   fiction: {
     label: "Fiction",
     description: "Novels and stories to lose yourself in.",
@@ -34,6 +34,14 @@ const COMPARTMENT_COPY: Record<Category, CompartmentCopy> = {
       "A memoir, a diary, and a journey through the cosmos. Ways of seeing.",
     emptyTitle: "The non-fiction shelf is waiting.",
     emptyNote: "Find a true story in the catalogue and add it to your shelf.",
+  },
+  finished: {
+    label: "Finished",
+    description: "Books you have read from the first page to the last.",
+    supporting:
+      "A quiet record of completion. These books keep their place on the shelf.",
+    emptyTitle: "No finished books yet.",
+    emptyNote: "Finish a book and it will be kept here.",
   },
 };
 
@@ -87,7 +95,7 @@ function chunkBooks<T>(items: readonly T[], size: number): T[][] {
   return rows;
 }
 
-function EmptyCompartment({ category }: { category: Category }) {
+function EmptyCompartment({ category }: { category: ShelfSection }) {
   const copy = COMPARTMENT_COPY[category];
 
   return (
@@ -112,9 +120,11 @@ function EmptyCompartment({ category }: { category: Category }) {
 }
 
 interface CompartmentProps {
-  category: Category;
+  category: ShelfSection;
   index: string;
   books: Book[];
+  readCount?: number;
+  totalCount?: number;
   highlightBookId: string | null;
   onHighlightHandled: () => void;
 }
@@ -123,6 +133,8 @@ function BookshelfCompartment({
   category,
   index,
   books,
+  readCount,
+  totalCount,
   highlightBookId,
   onHighlightHandled,
 }: CompartmentProps) {
@@ -212,7 +224,9 @@ function BookshelfCompartment({
 
         <div className="bookshelf-plaque">
           <span>
-            {books.length} {books.length === 1 ? "book" : "books"}
+            {readCount !== undefined && totalCount !== undefined
+              ? `${readCount} of ${totalCount} read`
+              : `${books.length} finished`}
           </span>
           <span aria-hidden="true">·</span>
           <span>{totalPages.toLocaleString("en-GB")} pages</span>
@@ -267,10 +281,14 @@ function BookshelfCompartment({
 export function Bookshelf({ className }: BookshelfProps) {
   const {
     books: allBooks,
+    log,
     recentlyAddedBookId,
     acknowledgeRecentlyAdded,
   } = useReadingLog();
-  const grouped = useMemo(() => groupShelfBooks(allBooks), [allBooks]);
+  const grouped = useMemo(
+    () => groupShelfBooks(allBooks, log),
+    [allBooks, log],
+  );
 
   return (
     <div className={className ? `bookshelf-scene ${className}` : "bookshelf-scene"}>
@@ -285,6 +303,8 @@ export function Bookshelf({ className }: BookshelfProps) {
               category="fiction"
               index="01"
               books={grouped.fiction}
+              readCount={grouped.counts.fiction.read}
+              totalCount={grouped.counts.fiction.total}
               highlightBookId={recentlyAddedBookId}
               onHighlightHandled={acknowledgeRecentlyAdded}
             />
@@ -293,6 +313,16 @@ export function Bookshelf({ className }: BookshelfProps) {
               category="nonfiction"
               index="02"
               books={grouped.nonfiction}
+              readCount={grouped.counts.nonfiction.read}
+              totalCount={grouped.counts.nonfiction.total}
+              highlightBookId={recentlyAddedBookId}
+              onHighlightHandled={acknowledgeRecentlyAdded}
+            />
+            <div className="bookshelf-divider" aria-hidden="true" />
+            <BookshelfCompartment
+              category="finished"
+              index="03"
+              books={grouped.finished}
               highlightBookId={recentlyAddedBookId}
               onHighlightHandled={acknowledgeRecentlyAdded}
             />

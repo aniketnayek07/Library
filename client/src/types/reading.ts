@@ -1,5 +1,7 @@
 export type Category = "fiction" | "nonfiction";
 
+export type ShelfSection = Category | "finished";
+
 export type BookStatus = "not-started" | "reading" | "finished";
 
 export interface Book {

@@ -19,7 +19,7 @@ export function Shelf() {
           titleId="shelf-heading"
           title={
             <>
-              Two shelves.
+              Three shelves.
               <br />
               <em className="font-light italic">
                 {countWord(stats.booksTotal)}{" "}
@@ -27,7 +27,7 @@ export function Shelf() {
               </em>
             </>
           }
-          note="One wooden case, two shelves. Move between fiction and non-fiction as the mood takes you. Every page counts toward the same season."
+          note="One wooden case, three shelves. Move between fiction and non-fiction, and revisit the books you have read from the first page to the last. Every page counts toward the same season."
         />
 
         <Bookshelf className="mt-14" />

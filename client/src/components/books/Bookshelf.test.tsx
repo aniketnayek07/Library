@@ -10,10 +10,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Bookshelf } from "@/components/books/Bookshelf";
 import { groupShelfBooks } from "@/lib/shelf";
-import type { Book } from "@/types/reading";
+import type { Book, ReadingLog } from "@/types/reading";
 
 interface MockReadingLog {
   books: Book[];
+  log: ReadingLog;
   recentlyAddedBookId: string | null;
   acknowledgeRecentlyAdded: ReturnType<typeof vi.fn>;
 }
@@ -22,6 +23,7 @@ const { mockReadingLog, openReadingLog } = vi.hoisted(() => ({
   mockReadingLog: {
     current: {
       books: [],
+      log: {},
       recentlyAddedBookId: null,
       acknowledgeRecentlyAdded: vi.fn(),
     } as MockReadingLog,
@@ -63,6 +65,7 @@ const NONFICTION_ONE = book("nonfiction-1", "A True Story", "nonfiction");
 function setReadingLog(overrides: Partial<MockReadingLog> = {}) {
   mockReadingLog.current = {
     books: [],
+    log: {},
     recentlyAddedBookId: null,
     acknowledgeRecentlyAdded: vi.fn(),
     ...overrides,
@@ -112,6 +115,144 @@ describe("Bookshelf", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("shows independent read counts for each reading list", () => {
+    setReadingLog({
+      books: [FICTION_ONE, FICTION_TWO, NONFICTION_ONE],
+    });
+
+    const { rerender } = render(<Bookshelf />);
+
+    const fiction = screen.getByTestId("bookshelf-compartment-fiction");
+    const nonfiction = screen.getByTestId(
+      "bookshelf-compartment-nonfiction",
+    );
+    const finished = screen.getByTestId("bookshelf-compartment-finished");
+
+    expect(within(fiction).getByText("0 of 2 read")).toBeInTheDocument();
+    expect(within(nonfiction).getByText("0 of 1 read")).toBeInTheDocument();
+    expect(within(finished).getByText("0 finished")).toBeInTheDocument();
+
+    setReadingLog({
+      books: [FICTION_ONE, FICTION_TWO, NONFICTION_ONE],
+      log: {
+        "fiction-1": {
+          page: 300,
+          finishedOn: "2026-11-27",
+        },
+        "nonfiction-1": {
+          page: 300,
+          finishedOn: "2026-11-27",
+        },
+      },
+    });
+    rerender(<Bookshelf />);
+
+    expect(within(fiction).getByText("1 of 2 read")).toBeInTheDocument();
+    expect(within(nonfiction).getByText("1 of 1 read")).toBeInTheDocument();
+    expect(within(finished).getByText("2 finished")).toBeInTheDocument();
+
+    setReadingLog({
+      books: [FICTION_ONE, FICTION_TWO, NONFICTION_ONE],
+      log: {
+        "fiction-1": {
+          page: 0,
+          finishedOn: null,
+        },
+      },
+    });
+    rerender(<Bookshelf />);
+
+    expect(within(fiction).getByText("0 of 2 read")).toBeInTheDocument();
+    expect(within(nonfiction).getByText("0 of 1 read")).toBeInTheDocument();
+    expect(within(finished).getByText("0 finished")).toBeInTheDocument();
+  });
+
+  it("moves finished books into the finished compartment", () => {
+    setReadingLog({
+      books: [FICTION_ONE, FICTION_TWO, NONFICTION_ONE],
+      log: {
+        "fiction-2": {
+          page: 320,
+          finishedOn: "2026-11-27",
+        },
+      },
+    });
+
+    render(<Bookshelf />);
+
+    const fiction = screen.getByTestId("bookshelf-compartment-fiction");
+    const nonfiction = screen.getByTestId(
+      "bookshelf-compartment-nonfiction",
+    );
+    const finished = screen.getByTestId("bookshelf-compartment-finished");
+
+    expect(
+      within(finished).getByRole("heading", { name: "Finished" }),
+    ).toBeInTheDocument();
+    expect(
+      within(finished).getByRole("button", {
+        name: "Open the reading log for Second Fiction",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(fiction).queryByRole("button", {
+        name: "Open the reading log for Second Fiction",
+      }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(nonfiction).queryByRole("button", {
+        name: "Open the reading log for Second Fiction",
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("treats reaching the final page as finished", () => {
+    setReadingLog({
+      books: [FICTION_ONE],
+      log: {
+        "fiction-1": {
+          page: 300,
+          finishedOn: null,
+        },
+      },
+    });
+
+    render(<Bookshelf />);
+
+    const finished = screen.getByTestId("bookshelf-compartment-finished");
+    expect(
+      within(finished).getByRole("button", {
+        name: "Open the reading log for First Fiction",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("does not show a finished book in its category compartment", () => {
+    setReadingLog({
+      books: [NONFICTION_ONE],
+      log: {
+        "nonfiction-1": {
+          page: 300,
+          finishedOn: "2026-11-27",
+        },
+      },
+    });
+
+    render(<Bookshelf />);
+
+    const nonfiction = screen.getByTestId(
+      "bookshelf-compartment-nonfiction",
+    );
+    expect(
+      within(nonfiction).queryByRole("button", {
+        name: "Open the reading log for A True Story",
+      }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(nonfiction).getByText("The non-fiction shelf is waiting."),
+    ).toBeInTheDocument();
+  });
+
   it("renders visible spine titles and varied physical formats", () => {
     setReadingLog({ books: [FICTION_ONE, FICTION_TWO] });
 
@@ -137,21 +278,26 @@ describe("Bookshelf", () => {
     expect(secondSlot?.style.getPropertyValue("--book-width")).not.toBe("");
   });
 
-  it("groups by the existing category field and prevents duplicate ids", () => {
-    const grouped = groupShelfBooks([
-      FICTION_ONE,
-      FICTION_ONE,
-      FICTION_TWO,
-      NONFICTION_ONE,
-    ]);
+  it("groups by category and completion, and prevents duplicate ids", () => {
+    const grouped = groupShelfBooks(
+      [FICTION_ONE, FICTION_ONE, FICTION_TWO, NONFICTION_ONE],
+      {
+        "fiction-2": {
+          page: 320,
+          finishedOn: "2026-11-27",
+        },
+      },
+    );
 
-    expect(grouped.fiction.map((entry) => entry.id)).toEqual([
-      "fiction-1",
-      "fiction-2",
-    ]);
+    expect(grouped.fiction.map((entry) => entry.id)).toEqual(["fiction-1"]);
     expect(grouped.nonfiction.map((entry) => entry.id)).toEqual([
       "nonfiction-1",
     ]);
+    expect(grouped.finished.map((entry) => entry.id)).toEqual(["fiction-2"]);
+    expect(grouped.counts).toEqual({
+      fiction: { read: 1, total: 2 },
+      nonfiction: { read: 0, total: 1 },
+    });
 
     setReadingLog({ books: [FICTION_ONE, FICTION_ONE, NONFICTION_ONE] });
     render(<Bookshelf />);
@@ -188,7 +334,7 @@ describe("Bookshelf", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows both empty compartments before any books are added", () => {
+  it("shows all three empty compartments before any books are added", () => {
     render(<Bookshelf />);
 
     expect(
@@ -197,6 +343,7 @@ describe("Bookshelf", () => {
     expect(
       screen.getByText("The non-fiction shelf is waiting."),
     ).toBeInTheDocument();
+    expect(screen.getByText("No finished books yet.")).toBeInTheDocument();
   });
 
   it("renders a newly added book without a page reload", () => {

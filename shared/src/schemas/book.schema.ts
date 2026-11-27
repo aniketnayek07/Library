@@ -32,22 +32,42 @@ export const bookSchema = z
       )
       .nullable(),
     publishedYear: z.number().int().positive().nullable(),
-    totalPages: z.number().int().positive(),
+    publishedDate: z.string().trim().nullable().optional(),
+    publisher: z.string().trim().nullable().optional(),
+    isbn10: z.string().trim().min(1).nullable().optional(),
+    isbn13: z.string().trim().min(1).nullable().optional(),
+    editionKey: z
+      .string()
+      .trim()
+      .regex(/^\/books\/OL\d+M$/)
+      .nullable()
+      .optional(),
+    language: z.string().trim().nullable().optional(),
+    subjects: z.array(z.string()).optional(),
+    totalPages: z.number().int().positive().nullable(),
     currentPage: z.number().int().nonnegative(),
     isRead: z.boolean(),
     finishedOn: z.iso.date().nullable(),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
   })
-  .refine((book) => book.currentPage <= book.totalPages, {
-    path: ["currentPage"],
-    message: "currentPage cannot exceed totalPages.",
-  })
+  .refine(
+    (book) =>
+      book.totalPages === null || book.currentPage <= book.totalPages,
+    {
+      path: ["currentPage"],
+      message: "currentPage cannot exceed totalPages.",
+    },
+  )
   .refine(
     (book) =>
       book.isRead
-        ? book.currentPage === book.totalPages && book.finishedOn !== null
-        : book.currentPage < book.totalPages && book.finishedOn === null,
+        ? book.totalPages !== null &&
+          book.finishedOn !== null &&
+          book.currentPage === book.totalPages
+        : book.finishedOn === null &&
+          (book.totalPages === null ||
+            book.currentPage < book.totalPages),
     {
       path: ["isRead"],
       message:
@@ -106,10 +126,26 @@ export const addBookRequestSchema = z
     category: addBookCategorySchema.transform((value) =>
       value === "Fiction" ? "fiction" : "nonfiction",
     ),
+    // Deprecated client input retained for backward compatibility. The server
+    // always resolves the page count from the selected Open Library edition.
     totalPages: z
       .number({ error: "totalPages must be a number." })
       .int("totalPages must be an integer.")
-      .positive("totalPages must be positive."),
+      .positive("totalPages must be positive.")
+      .optional(),
+    // Optional ISBN hint used to prefer the matching Open Library edition.
+    isbn: z.string().trim().min(1).max(20).nullable().optional(),
+    // Exact edition resolved by the details dialog, so the shelf stores the
+    // same pages/publisher/ISBN metadata the reader just saw.
+    editionKey: z
+      .string()
+      .trim()
+      .regex(
+        /^\/books\/OL\d+M$/,
+        "editionKey must be an Open Library edition key.",
+      )
+      .nullable()
+      .optional(),
   })
   .strict();
 

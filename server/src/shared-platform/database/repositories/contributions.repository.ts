@@ -1,4 +1,7 @@
-import { sharedBookMetadataSchema } from "@foxglove/shared";
+import {
+  sharedBookMetadataSchema,
+  sharedBookProvenanceSchema,
+} from "@foxglove/shared";
 import { ObjectId, type Collection } from "mongodb";
 
 import type {
@@ -17,6 +20,7 @@ const CONTRIBUTION_PROJECTION = {
   status: 1,
   actorId: 1,
   proposedBook: 1,
+  provenance: 1,
   note: 1,
   reviewedBy: 1,
   reviewedAt: 1,
@@ -103,6 +107,9 @@ export function createContributionsRepository(
     const proposedBook = sharedBookMetadataSchema.parse(
       contribution.proposedBook,
     );
+    const provenance = sharedBookProvenanceSchema.parse(
+      contribution.provenance,
+    );
 
     if (contribution.status !== "pending") {
       throw new Error("New contributions must start in pending status.");
@@ -114,6 +121,7 @@ export function createContributionsRepository(
       actorId,
       proposedBookId,
       proposedBook,
+      provenance,
     };
 
     await collection.insertOne(document);

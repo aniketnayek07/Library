@@ -26,6 +26,10 @@ describe("book adapter", () => {
       cover: "/covers/the-hobbit.svg",
       coverTint: "#e3e9dc",
       blurb: apiBook.blurb,
+      catalogWorkKey: null,
+      isbn10: null,
+      isbn13: null,
+      editionKey: null,
     });
   });
 

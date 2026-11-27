@@ -92,32 +92,26 @@ export async function readSharedDatabaseCounts(db: Db) {
 
   const [
     books,
-    users,
     readingProgress,
     videoProgress,
     contributions,
     auditLog,
-    authSessions,
     systemMeta,
   ] = await Promise.all([
     collections.books.countDocuments(),
-    collections.users.countDocuments(),
     collections.readingProgress.countDocuments(),
     collections.videoProgress.countDocuments(),
     collections.contributions.countDocuments(),
     collections.auditLog.countDocuments(),
-    collections.authSessions.countDocuments(),
     collections.systemMeta.countDocuments(),
   ]);
 
   return {
     books,
-    users,
     readingProgress,
     videoProgress,
     contributions,
     auditLog,
-    authSessions,
     systemMeta,
   };
 }

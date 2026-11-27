@@ -3,23 +3,19 @@ import { MongoClient as MongoClientConstructor } from "mongodb";
 
 import type {
   AuditLogDocument,
-  AuthSessionDocument,
   BookDocument,
   ContributionDocument,
   ReadingProgressDocument,
   SystemMetaDocument,
-  UserDocument,
   VideoProgressDocument,
 } from "./documents.js";
 
 export const SHARED_COLLECTION_NAMES = {
   books: "books",
-  users: "users",
   readingProgress: "reading_progress",
   videoProgress: "video_progress",
   contributions: "contributions",
   auditLog: "audit_log",
-  authSessions: "auth_sessions",
   systemMeta: "system_meta",
 } as const;
 
@@ -31,12 +27,10 @@ export const REQUIRED_SHARED_COLLECTIONS: readonly SharedCollectionName[] =
 
 export interface SharedPlatformCollections {
   books: Collection<BookDocument>;
-  users: Collection<UserDocument>;
   readingProgress: Collection<ReadingProgressDocument>;
   videoProgress: Collection<VideoProgressDocument>;
   contributions: Collection<ContributionDocument>;
   auditLog: Collection<AuditLogDocument>;
-  authSessions: Collection<AuthSessionDocument>;
   systemMeta: Collection<SystemMetaDocument>;
 }
 
@@ -50,7 +44,6 @@ export interface SharedPlatformDatabase extends SharedPlatformCollections {
 export function buildSharedCollections(db: Db): SharedPlatformCollections {
   return {
     books: db.collection<BookDocument>(SHARED_COLLECTION_NAMES.books),
-    users: db.collection<UserDocument>(SHARED_COLLECTION_NAMES.users),
     readingProgress: db.collection<ReadingProgressDocument>(
       SHARED_COLLECTION_NAMES.readingProgress,
     ),
@@ -62,9 +55,6 @@ export function buildSharedCollections(db: Db): SharedPlatformCollections {
     ),
     auditLog: db.collection<AuditLogDocument>(
       SHARED_COLLECTION_NAMES.auditLog,
-    ),
-    authSessions: db.collection<AuthSessionDocument>(
-      SHARED_COLLECTION_NAMES.authSessions,
     ),
     systemMeta: db.collection<SystemMetaDocument>(
       SHARED_COLLECTION_NAMES.systemMeta,

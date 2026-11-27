@@ -33,6 +33,7 @@ export const catalogBookSchema = z
     coverId: z.number().int().positive().nullable(),
     coverUrl: z.url().nullable(),
     isbn: z.string().nullable(),
+    editionKey: z.string().nullable().optional(),
     subjects: z.array(z.string()),
     openLibraryUrl: z.url(),
   })
@@ -114,6 +115,12 @@ export const catalogWorkParamsSchema = z.object({
 
 export type CatalogWorkParams = z.infer<typeof catalogWorkParamsSchema>;
 
+export const catalogWorkQuerySchema = z.object({
+  isbn: z.string().trim().min(1).max(20).optional(),
+});
+
+export type CatalogWorkQuery = z.infer<typeof catalogWorkQuerySchema>;
+
 export const catalogWorkSchema = z
   .object({
     workKey: z
@@ -127,6 +134,16 @@ export const catalogWorkSchema = z
     coverUrl: z.url().nullable(),
     subjects: z.array(z.string()),
     openLibraryUrl: z.url(),
+    editionKey: z
+      .string()
+      .regex(/^\/books\/OL\d+M$/, "editionKey must be an Open Library edition key.")
+      .nullable(),
+    pageCount: z.number().int().positive().nullable(),
+    publisher: z.string().nullable(),
+    publishedDate: z.string().nullable(),
+    isbn10: z.string().nullable(),
+    isbn13: z.string().nullable(),
+    language: z.string().nullable(),
   })
   .refine(
     (work) => (work.coverId === null) === (work.coverUrl === null),

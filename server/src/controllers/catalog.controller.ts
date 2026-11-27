@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import {
   catalogSearchQuerySchema,
   catalogWorkParamsSchema,
+  catalogWorkQuerySchema,
   type CatalogSearchResponse,
   type CatalogWorkResponse,
 } from "@foxglove/shared";
@@ -21,8 +22,9 @@ export function createCatalogController(service: CatalogService) {
 
     getWork: async (req: Request, res: Response) => {
       const { key } = catalogWorkParamsSchema.parse(req.params);
+      const { isbn } = catalogWorkQuerySchema.parse(req.query);
       const payload: CatalogWorkResponse = {
-        data: await service.getWork(key),
+        data: await service.getWork(key, { isbn }),
       };
       res.json(payload);
     },

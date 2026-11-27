@@ -10,8 +10,6 @@ import { CheckCircle2, Loader2, Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { DialogClose } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useReadingLog } from "@/context/reading-log-context";
 import {
   ApiRequestError,
@@ -22,13 +20,14 @@ import { cn } from "@/lib/utils";
 
 interface AddToShelfPanelProps {
   book: CatalogBook;
+  editionKey?: string | null;
+  pageCount?: number | null;
 }
 
 type PanelMode = "idle" | "form" | "success" | "duplicate";
 
 interface FieldErrors {
   category?: string;
-  totalPages?: string;
   form?: string;
 }
 
@@ -36,13 +35,6 @@ const CATEGORY_OPTIONS = addBookCategorySchema.options;
 
 function fieldLabel(category: AddBookCategory) {
   return category === "Fiction" ? "Fiction" : "Nonfiction";
-}
-
-function friendlyTotalPagesMessage(message: string) {
-  if (message.includes("integer")) return "Use a whole page count.";
-  if (message.includes("positive")) return "Page count must be at least 1.";
-  if (message.includes("number")) return "Enter a page count.";
-  return message;
 }
 
 function extractValidationErrors(
@@ -53,8 +45,6 @@ function extractValidationErrors(
   for (const issue of issues) {
     if (issue.path[0] === "category") {
       errors.category = issue.message;
-    } else if (issue.path[0] === "totalPages") {
-      errors.totalPages = friendlyTotalPagesMessage(issue.message);
     } else {
       errors.form = issue.message;
     }
@@ -69,25 +59,26 @@ function extractApiFieldErrors(error: ApiRequestError): FieldErrors {
   for (const detail of error.details ?? []) {
     if (detail.path === "category") {
       errors.category = detail.message;
-    } else if (detail.path === "totalPages") {
-      errors.totalPages = friendlyTotalPagesMessage(detail.message);
     } else {
       errors.form = detail.message;
     }
   }
 
-  if (!errors.category && !errors.totalPages && !errors.form) {
+  if (!errors.category && !errors.form) {
     errors.form = error.message;
   }
 
   return errors;
 }
 
-export function AddToShelfPanel({ book }: AddToShelfPanelProps) {
+export function AddToShelfPanel({
+  book,
+  editionKey,
+  pageCount,
+}: AddToShelfPanelProps) {
   const { refreshBooks, markRecentlyAdded } = useReadingLog();
   const [mode, setMode] = useState<PanelMode>("idle");
   const [category, setCategory] = useState<AddBookCategory | "">("");
-  const [totalPages, setTotalPages] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [submissionError, setSubmissionError] = useState<string | null>(null);
   const [refreshWarning, setRefreshWarning] = useState<string | null>(null);
@@ -163,7 +154,8 @@ export function AddToShelfPanel({ book }: AddToShelfPanelProps) {
     const wireRequest = {
       workKey: book.workKey,
       category,
-      totalPages: totalPages.trim() === "" ? 0 : Number(totalPages),
+      isbn: book.isbn,
+      editionKey,
     };
     const validation = addBookRequestSchema.safeParse(wireRequest);
 
@@ -259,6 +251,12 @@ export function AddToShelfPanel({ book }: AddToShelfPanelProps) {
                 {refreshWarning}
               </p>
             ) : null}
+            {addedBook?.totalPages === null ? (
+              <p className="mt-3 text-xs leading-relaxed text-ink-soft">
+                Open Library has no verified page count for this edition.
+                Progress tracking will remain unavailable until one is found.
+              </p>
+            ) : null}
           </div>
         </div>
 
@@ -290,6 +288,11 @@ export function AddToShelfPanel({ book }: AddToShelfPanelProps) {
             Keep this catalogue book in your personal reading library and track
             its progress alongside the season shelf.
           </p>
+          <p className="mt-2 text-xs leading-relaxed text-ink-soft">
+            {pageCount
+              ? `Verified edition page count: ${pageCount} pages.`
+              : "Open Library has no verified page count for this edition."}
+          </p>
         </div>
         <Button type="button" onClick={openForm} className="shrink-0">
           <Plus className="size-4" />
@@ -308,9 +311,11 @@ export function AddToShelfPanel({ book }: AddToShelfPanelProps) {
     >
       <p className="eyebrow text-gold-ink">Add to My Shelf</p>
       <p className="mt-2 max-w-lg text-sm leading-relaxed text-ink-soft">
-        Choose a shelf and enter the edition&apos;s page count. The catalogue
-        does not provide a reliable page count, and My Shelf uses it for reading
-        progress.
+        Choose a shelf. Foxglove will use this edition&apos;s verified page
+        count for reading progress.
+        {pageCount
+          ? ` This edition has ${pageCount} pages.`
+          : " No verified page count is available for this edition."}
       </p>
 
       <fieldset className="mt-5" disabled={submitting}>
@@ -358,42 +363,6 @@ export function AddToShelfPanel({ book }: AddToShelfPanelProps) {
           </p>
         ) : null}
       </fieldset>
-
-      <div className="mt-5">
-        <Label htmlFor="add-book-total-pages" className="text-xs text-ink">
-          Page count
-        </Label>
-        <Input
-          id="add-book-total-pages"
-          type="number"
-          inputMode="numeric"
-          min={1}
-          step={1}
-          value={totalPages}
-          onChange={(event) => {
-            setTotalPages(event.target.value);
-            setFieldErrors((current) => ({
-              ...current,
-              totalPages: undefined,
-            }));
-          }}
-          disabled={submitting}
-          aria-invalid={Boolean(fieldErrors.totalPages)}
-          aria-describedby={
-            fieldErrors.totalPages ? "add-book-pages-error" : undefined
-          }
-          className="mt-2 h-11 max-w-[180px]"
-        />
-        {fieldErrors.totalPages ? (
-          <p
-            id="add-book-pages-error"
-            className="mt-2 text-xs font-medium text-rust"
-            role="alert"
-          >
-            {fieldErrors.totalPages}
-          </p>
-        ) : null}
-      </div>
 
       {fieldErrors.form ? (
         <p className="mt-4 rounded-[12px] border border-rust/20 bg-rust/[0.06] px-3 py-2 text-xs font-medium text-rust" role="alert">

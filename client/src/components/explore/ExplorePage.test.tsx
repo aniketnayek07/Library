@@ -6,9 +6,19 @@ import type { CatalogBook } from "@foxglove/shared";
 import { ExplorePage } from "@/components/explore/ExplorePage";
 import { getCatalogWork } from "@/lib/api";
 
-const { hookState } = vi.hoisted(() => ({
+const { hookState, shelfState } = vi.hoisted(() => ({
   hookState: {
     current: {} as Record<string, unknown>,
+  },
+  shelfState: {
+    current: [] as Array<{
+      catalogWorkKey?: string | null;
+      isbn10?: string | null;
+      isbn13?: string | null;
+      editionKey?: string | null;
+      title?: string;
+      author?: string;
+    }>,
   },
 }));
 
@@ -30,6 +40,7 @@ vi.mock("@/context/reading-log-context", async (importOriginal) => {
   return {
     ...actual,
     useReadingLog: () => ({
+      books: shelfState.current,
       refreshBooks: vi.fn(),
       markRecentlyAdded: vi.fn(),
     }),
@@ -75,6 +86,7 @@ function baseState() {
 
 beforeEach(() => {
   hookState.current = baseState();
+  shelfState.current = [];
   mockedGetCatalogWork.mockReset();
 });
 
@@ -97,6 +109,39 @@ describe("ExplorePage", () => {
     expect(
       screen.getByRole("navigation", { name: /catalogue pagination/i }),
     ).toHaveTextContent("Pagination will appear when catalogue results arrive.");
+  });
+
+  it("hides catalogue results already present on My Shelf", () => {
+    hookState.current = {
+      ...baseState(),
+      books: [BOOK],
+      totalResults: 1,
+      totalPages: 1,
+    };
+    shelfState.current = [{ catalogWorkKey: BOOK.workKey }];
+
+    render(<ExplorePage />);
+
+    expect(
+      screen.queryByRole("heading", { name: BOOK.title }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("hides catalogue results matched to My Shelf by ISBN", () => {
+    const catalogBook = { ...BOOK, isbn: "9780441478125" };
+    hookState.current = {
+      ...baseState(),
+      books: [catalogBook],
+      totalResults: 1,
+      totalPages: 1,
+    };
+    shelfState.current = [{ catalogWorkKey: null, isbn13: "9780441478125" }];
+
+    render(<ExplorePage />);
+
+    expect(
+      screen.queryByRole("heading", { name: BOOK.title }),
+    ).not.toBeInTheDocument();
   });
 
   it("shows catalogue skeletons while the initial request runs", () => {
@@ -211,6 +256,13 @@ describe("ExplorePage", () => {
       coverUrl: null,
       subjects: BOOK.subjects,
       openLibraryUrl: BOOK.openLibraryUrl,
+      editionKey: null,
+      pageCount: null,
+      publisher: null,
+      publishedDate: null,
+      isbn10: null,
+      isbn13: null,
+      language: null,
     });
     const user = userEvent.setup();
 
@@ -229,6 +281,7 @@ describe("ExplorePage", () => {
     expect(mockedGetCatalogWork).toHaveBeenCalledWith(
       BOOK.workKey,
       expect.any(AbortSignal),
+      BOOK.isbn,
     );
   });
 });

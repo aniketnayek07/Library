@@ -258,32 +258,56 @@ function DetailsContent({
           {description}
         </p>
 
-        <AddToShelfPanel book={book} />
+        <AddToShelfPanel
+          book={book}
+          editionKey={details.editionKey}
+          pageCount={details.pageCount}
+        />
 
         <dl className="mt-7 grid gap-x-6 gap-y-5 border-t border-line pt-6 sm:grid-cols-2">
           <MetadataItem label="Published">
-            {publicationYear ?? "Unknown"}
+            {details.publishedDate ?? publicationYear ?? "Unknown"}
           </MetadataItem>
           <MetadataItem label="Publisher">
-            <span className="text-ink-soft">Not available</span>
+            <span className={details.publisher ? "text-ink" : "text-ink-soft"}>
+              {details.publisher ?? "Not available"}
+            </span>
           </MetadataItem>
-          <MetadataItem label="ISBN">
-            <span className={book.isbn ? "text-ink" : "text-ink-soft"}>
-              {book.isbn ?? "Not available"}
+          <MetadataItem label="ISBN-13">
+            <span
+              className={
+                details.isbn13 || book.isbn ? "text-ink" : "text-ink-soft"
+              }
+            >
+              {details.isbn13 ?? book.isbn ?? "Not available"}
+            </span>
+          </MetadataItem>
+          <MetadataItem label="ISBN-10">
+            <span className={details.isbn10 ? "text-ink" : "text-ink-soft"}>
+              {details.isbn10 ?? "Not available"}
             </span>
           </MetadataItem>
           <MetadataItem label="Pages">
-            <span className="text-ink-soft">Not available</span>
+            <span className={details.pageCount ? "text-ink" : "text-ink-soft"}>
+              {details.pageCount ?? "Not available"}
+            </span>
           </MetadataItem>
           <MetadataItem label="Language">
-            <span className="text-ink-soft">Not available</span>
+            <span className={details.language ? "text-ink" : "text-ink-soft"}>
+              {details.language ?? "Not available"}
+            </span>
+          </MetadataItem>
+          <MetadataItem label="Edition">
+            <span className={details.editionKey ? "text-ink" : "text-ink-soft"}>
+              {details.editionKey ?? "Not available"}
+            </span>
           </MetadataItem>
           <MetadataItem label="Work key">{details.workKey}</MetadataItem>
         </dl>
 
         <p className="mt-4 text-[0.65rem] leading-relaxed text-ink-soft">
-          Publisher, page count, and language are not included in the current
-          Open Library work response.
+          Edition metadata comes from the selected Open Library edition. Page
+          counts are only shown when the edition provides a verified value.
         </p>
 
         <div className="mt-6 border-t border-line pt-5">
@@ -338,7 +362,11 @@ function CatalogBookDetailsContent({ book }: { book: CatalogBook }) {
 
     void (async () => {
       try {
-        const result = await getCatalogWork(book.workKey, controller.signal);
+        const result = await getCatalogWork(
+          book.workKey,
+          controller.signal,
+          book.isbn,
+        );
         if (!active) return;
 
         setDetails(result);
@@ -358,7 +386,7 @@ function CatalogBookDetailsContent({ book }: { book: CatalogBook }) {
       active = false;
       controller.abort();
     };
-  }, [book.workKey, retryToken]);
+  }, [book.workKey, book.isbn, retryToken]);
 
   if (status === "loading") return <DetailsSkeleton book={book} />;
 

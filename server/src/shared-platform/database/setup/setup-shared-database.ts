@@ -53,12 +53,10 @@ async function inspectBeforeSetup(
 
   const allCounts: Array<[SharedCollectionName, number]> = [
     ["books", counts.books],
-    ["users", counts.users],
     ["reading_progress", counts.readingProgress],
     ["video_progress", counts.videoProgress],
     ["contributions", counts.contributions],
     ["audit_log", counts.auditLog],
-    ["auth_sessions", counts.authSessions],
     ["system_meta", counts.systemMeta],
   ];
 

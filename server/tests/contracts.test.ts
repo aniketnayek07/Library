@@ -344,6 +344,13 @@ describe("shared catalogue schemas", () => {
       coverUrl: "https://covers.openlibrary.org/b/id/12345-M.jpg",
       subjects: ["Fantasy"],
       openLibraryUrl: "https://openlibrary.org/works/OL1W",
+      editionKey: null,
+      pageCount: null,
+      publisher: null,
+      publishedDate: null,
+      isbn10: null,
+      isbn13: null,
+      language: null,
     };
 
     expect(catalogWorkSchema.safeParse(work).success).toBe(true);

@@ -6,10 +6,19 @@ import type {
 } from "@/types/reading";
 
 export function clampPage(page: number, book: Book) {
-  return Math.min(book.pages, Math.max(0, Math.round(page)));
+  const rounded = Math.max(0, Math.round(page));
+  return book.pages === null ? rounded : Math.min(book.pages, rounded);
 }
 
 export function getBookProgress(book: Book, page: number) {
+  if (book.pages === null) {
+    return {
+      page: Math.max(0, Math.round(page)),
+      percentage: null,
+      pagesLeft: null,
+    };
+  }
+
   const safePage = Math.min(Math.max(page, 0), book.pages);
   const percentage = Math.round((safePage / book.pages) * 100);
   return {
@@ -20,6 +29,7 @@ export function getBookProgress(book: Book, page: number) {
 }
 
 export function getBookStatus(book: Book, page: number): BookStatus {
+  if (book.pages === null) return page > 0 ? "reading" : "not-started";
   if (page >= book.pages) return "finished";
   if (page > 0) return "reading";
   return "not-started";
@@ -27,6 +37,9 @@ export function getBookStatus(book: Book, page: number): BookStatus {
 
 export function getStatusLabel(book: Book, page: number) {
   const status = getBookStatus(book, page);
+  if (book.pages === null) {
+    return status === "not-started" ? "Not started" : "Reading";
+  }
   if (status === "finished") return "Finished";
   if (status === "not-started") return "Not started";
   return page / book.pages < 0.2 ? "Just started" : "Reading";
@@ -45,25 +58,31 @@ export function getSeasonStats(
   let booksInProgress = 0;
 
   for (const book of books) {
-    const page = Math.min(Math.max(log[book.id]?.page ?? 0, 0), book.pages);
+    const page =
+      book.pages === null
+        ? Math.max(log[book.id]?.page ?? 0, 0)
+        : Math.min(Math.max(log[book.id]?.page ?? 0, 0), book.pages);
     pagesRead += page;
 
     if (book.category === "fiction") {
       fictionRead += page;
-      fictionTotal += book.pages;
+      fictionTotal += book.pages ?? 0;
     } else {
       nonfictionRead += page;
-      nonfictionTotal += book.pages;
+      nonfictionTotal += book.pages ?? 0;
     }
 
-    if (page >= book.pages) {
+    if (book.pages !== null && page >= book.pages) {
       booksFinished += 1;
     } else if (page > 0) {
       booksInProgress += 1;
     }
   }
 
-  const totalPages = books.reduce((total, book) => total + book.pages, 0);
+  const totalPages = books.reduce(
+    (total, book) => total + (book.pages ?? 0),
+    0,
+  );
 
   return {
     pagesRead,

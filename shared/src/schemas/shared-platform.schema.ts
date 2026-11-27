@@ -86,11 +86,91 @@ export const sharedBookMetadataSchema = z
       .number()
       .int("totalPages must be an integer.")
       .positive("totalPages must be positive.")
-      .max(100_000, "totalPages is too large."),
+      .max(100_000, "totalPages is too large.")
+      .nullable(),
   })
   .strict();
 
 export type SharedBookMetadata = z.infer<typeof sharedBookMetadataSchema>;
+
+export const openLibraryEditionKeySchema = z
+  .string()
+  .trim()
+  .regex(
+    /^\/books\/OL\d+M$/,
+    "editionKey must be an Open Library edition key.",
+  );
+
+export type OpenLibraryEditionKey = z.infer<
+  typeof openLibraryEditionKeySchema
+>;
+
+export const sharedBookPageCountSourceSchema = z.enum([
+  "openlibrary-edition",
+]);
+
+export type SharedBookPageCountSource = z.infer<
+  typeof sharedBookPageCountSourceSchema
+>;
+
+export const sharedBookProvenanceSchema = z
+  .object({
+    editionKey: openLibraryEditionKeySchema.nullable(),
+    pageCountSource: sharedBookPageCountSourceSchema.nullable(),
+    metadataFetchedAt: z.iso.datetime().nullable(),
+  })
+  .strict();
+
+export type SharedBookProvenance = z.infer<
+  typeof sharedBookProvenanceSchema
+>;
+
+function refineBookProvenance(
+  book: {
+    totalPages: number | null;
+    editionKey: string | null;
+    pageCountSource: string | null;
+    metadataFetchedAt: string | null;
+  },
+  ctx: z.RefinementCtx,
+) {
+  if (book.totalPages === null && book.pageCountSource !== null) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["pageCountSource"],
+      message:
+        "pageCountSource must be null when totalPages is unavailable.",
+    });
+  }
+
+  if (book.pageCountSource !== null && book.editionKey === null) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["editionKey"],
+      message:
+        "editionKey is required when a page-count source is supplied.",
+    });
+  }
+
+  if (book.pageCountSource !== null && book.metadataFetchedAt === null) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["metadataFetchedAt"],
+      message:
+        "metadataFetchedAt is required when a page-count source is supplied.",
+    });
+  }
+}
+
+export const sharedBookMetadataWithProvenanceSchema =
+  sharedBookMetadataSchema
+    .extend(sharedBookProvenanceSchema.shape)
+    .strict()
+    .superRefine(refineBookProvenance);
+
+export type SharedBookMetadataWithProvenance = z.infer<
+  typeof sharedBookMetadataWithProvenanceSchema
+>;
 
 export const publicBookSchema = z
   .object({
@@ -118,6 +198,117 @@ export const publicBooksResponseSchema = z
   .strict();
 
 export type PublicBooksResponse = z.infer<typeof publicBooksResponseSchema>;
+
+export const publicCatalogueQuerySchema = z
+  .object({
+    q: z.preprocess(
+      (value) =>
+        typeof value === "string" && value.trim() === ""
+          ? undefined
+          : value,
+      z
+        .string()
+        .trim()
+        .min(1, "q must not be empty.")
+        .max(200, "q must be 200 characters or fewer.")
+        .optional(),
+    ),
+    category: z
+      .enum(["all", "fiction", "nonfiction"])
+      .default("all"),
+    page: z.coerce
+      .number()
+      .int("page must be an integer.")
+      .min(1, "page must be at least 1.")
+      .max(10_000, "page is too large.")
+      .default(1),
+    limit: z.coerce
+      .number()
+      .int("limit must be an integer.")
+      .min(1, "limit must be at least 1.")
+      .max(48, "limit cannot exceed 48.")
+      .default(12),
+    sort: z
+      .enum(["recent", "title", "author"])
+      .default("recent"),
+  })
+  .strict();
+
+export type PublicCatalogueQuery = z.infer<
+  typeof publicCatalogueQuerySchema
+>;
+
+export const publicCataloguePaginationSchema = z
+  .object({
+    page: z.number().int().positive(),
+    pageSize: z.number().int().min(1).max(48),
+    totalResults: z.number().int().nonnegative(),
+    totalPages: z.number().int().nonnegative(),
+  })
+  .strict()
+  .refine(
+    (pagination) =>
+      pagination.totalPages ===
+      Math.ceil(pagination.totalResults / pagination.pageSize),
+    {
+      path: ["totalPages"],
+      message: "totalPages must match totalResults and pageSize.",
+    },
+  );
+
+export type PublicCataloguePagination = z.infer<
+  typeof publicCataloguePaginationSchema
+>;
+
+export const publicBooksPageResponseSchema = z
+  .object({
+    data: z.array(publicBookSchema),
+    pagination: publicCataloguePaginationSchema,
+  })
+  .strict()
+  .refine(
+    (response) =>
+      response.data.length <= response.pagination.pageSize,
+    {
+      path: ["data"],
+      message: "data cannot contain more books than pageSize.",
+    },
+  );
+
+export type PublicBooksPageResponse = z.infer<
+  typeof publicBooksPageResponseSchema
+>;
+
+export const publicCatalogueStatsSchema = z
+  .object({
+    totalBooks: z.number().int().nonnegative(),
+    fictionBooks: z.number().int().nonnegative(),
+    nonfictionBooks: z.number().int().nonnegative(),
+  })
+  .strict()
+  .refine(
+    (stats) =>
+      stats.fictionBooks + stats.nonfictionBooks === stats.totalBooks,
+    {
+      path: ["totalBooks"],
+      message:
+        "totalBooks must equal fictionBooks plus nonfictionBooks.",
+    },
+  );
+
+export type PublicCatalogueStats = z.infer<
+  typeof publicCatalogueStatsSchema
+>;
+
+export const publicCatalogueStatsResponseSchema = z
+  .object({
+    data: publicCatalogueStatsSchema,
+  })
+  .strict();
+
+export type PublicCatalogueStatsResponse = z.infer<
+  typeof publicCatalogueStatsResponseSchema
+>;
 
 const progressFields = {
   currentPage: z
@@ -232,107 +423,6 @@ export type PersonalBookResponse = z.infer<
   typeof personalBookResponseSchema
 >;
 
-export const userRoleSchema = z.enum(["member", "moderator", "admin"]);
-
-export type UserRole = z.infer<typeof userRoleSchema>;
-
-export const userStatusSchema = z.enum(["active", "suspended", "deleted"]);
-
-export type UserStatus = z.infer<typeof userStatusSchema>;
-
-export const userProfileSchema = z
-  .object({
-    id: platformUserIdSchema,
-    displayName: z
-      .string()
-      .trim()
-      .min(1, "displayName is required.")
-      .max(200, "displayName is too long."),
-    role: userRoleSchema,
-    status: userStatusSchema,
-    createdAt: z.iso.datetime(),
-    updatedAt: z.iso.datetime(),
-    lastSeenAt: z.iso.datetime().nullable(),
-  })
-  .strict();
-
-export type UserProfile = z.infer<typeof userProfileSchema>;
-
-export const authEmailSchema = z
-  .string()
-  .trim()
-  .max(320, "email is too long.")
-  .transform((value) => value.toLowerCase())
-  .pipe(z.email("Enter a valid email address."));
-
-export const authPasswordSchema = z
-  .string()
-  .min(12, "Password must be at least 12 characters.")
-  .max(128, "Password must be 128 characters or fewer.");
-
-export const authDisplayNameSchema = z
-  .string()
-  .trim()
-  .min(2, "Display name must be at least 2 characters.")
-  .max(200, "Display name is too long.");
-
-export const registerRequestSchema = z
-  .object({
-    email: authEmailSchema,
-    password: authPasswordSchema,
-    displayName: authDisplayNameSchema,
-  })
-  .strict();
-
-export type RegisterRequest = z.infer<typeof registerRequestSchema>;
-
-export const loginRequestSchema = z
-  .object({
-    email: authEmailSchema,
-    password: z.string().min(1, "Password is required.").max(128),
-  })
-  .strict();
-
-export type LoginRequest = z.infer<typeof loginRequestSchema>;
-
-export const meProfileSchema = z
-  .object({
-    id: platformUserIdSchema,
-    email: authEmailSchema,
-    displayName: authDisplayNameSchema,
-    emailVerified: z.boolean(),
-    role: userRoleSchema,
-    status: userStatusSchema,
-    createdAt: z.iso.datetime(),
-    updatedAt: z.iso.datetime(),
-    lastSeenAt: z.iso.datetime().nullable(),
-  })
-  .strict();
-
-export type MeProfile = z.infer<typeof meProfileSchema>;
-
-export const meProfileResponseSchema = z
-  .object({
-    data: meProfileSchema,
-  })
-  .strict();
-
-export type MeProfileResponse = z.infer<typeof meProfileResponseSchema>;
-
-export const authSessionResponseSchema = z
-  .object({
-    data: z
-      .object({
-        accessToken: z.string().min(1),
-        expiresAt: z.iso.datetime(),
-        user: meProfileSchema,
-      })
-      .strict(),
-  })
-  .strict();
-
-export type AuthSessionResponse = z.infer<typeof authSessionResponseSchema>;
-
 export const contributionStatusSchema = z.enum([
   "pending",
   "approved",
@@ -370,7 +460,6 @@ export const auditTargetTypeSchema = z.enum([
   "user",
   "contribution",
   "progress",
-  "auth",
 ]);
 
 export type AuditTargetType = z.infer<typeof auditTargetTypeSchema>;
@@ -410,12 +499,10 @@ export type AuditEvent = z.infer<typeof auditEventSchema>;
 export const sharedDatabaseCountsSchema = z
   .object({
     books: z.number().int().nonnegative(),
-    users: z.number().int().nonnegative(),
     readingProgress: z.number().int().nonnegative(),
     videoProgress: z.number().int().nonnegative(),
     contributions: z.number().int().nonnegative(),
     auditLog: z.number().int().nonnegative(),
-    authSessions: z.number().int().nonnegative(),
     systemMeta: z.number().int().nonnegative(),
   })
   .strict();

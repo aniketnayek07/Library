@@ -9,6 +9,7 @@ export const openLibrarySearchDocSchema = z
     cover_i: z.number().int().nullish(),
     first_publish_year: z.number().int().nullish(),
     isbn: z.array(z.string().nullable()).optional(),
+    edition_key: z.array(z.string().nullable()).optional(),
     subject: z.array(z.string().nullable()).optional(),
   })
   .passthrough();
@@ -57,6 +58,50 @@ export const openLibraryWorkSchema = z
   .passthrough();
 
 export type OpenLibraryWork = z.infer<typeof openLibraryWorkSchema>;
+
+const openLibraryLanguageSchema = z
+  .object({
+    key: z.string().trim().min(1),
+  })
+  .passthrough();
+
+export const openLibraryEditionSchema = z
+  .object({
+    key: z.string().trim().regex(/^\/books\/OL\d+M$/),
+    title: z.string().nullable().optional(),
+    number_of_pages: z.number().int().positive().nullable().optional(),
+    publishers: z.array(z.string().nullable()).optional(),
+    publish_places: z.array(z.string().nullable()).optional(),
+    isbn_10: z.array(z.string().nullable()).optional(),
+    isbn_13: z.array(z.string().nullable()).optional(),
+    languages: z.array(openLibraryLanguageSchema).optional(),
+    publish_date: z.string().nullable().optional(),
+    physical_format: z.string().nullable().optional(),
+    translation_of: z.string().nullable().optional(),
+    works: z
+      .array(
+        z
+          .object({
+            key: z.string().trim().min(1),
+          })
+          .passthrough(),
+      )
+      .optional(),
+  })
+  .passthrough();
+
+export type OpenLibraryEdition = z.infer<typeof openLibraryEditionSchema>;
+
+export const openLibraryEditionsResponseSchema = z
+  .object({
+    size: z.number().int().nonnegative(),
+    entries: z.array(z.unknown()),
+  })
+  .passthrough();
+
+export type OpenLibraryEditionsResponse = z.infer<
+  typeof openLibraryEditionsResponseSchema
+>;
 
 export const openLibraryAuthorSchema = z
   .object({

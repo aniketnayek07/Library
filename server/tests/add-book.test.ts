@@ -38,8 +38,23 @@ const ADD_BODY = {
 let fake: ReturnType<typeof createFakeOpenLibraryClient>;
 let context: CatalogTestContext;
 
+function editionFor(pages: number, work = BASE_WORK) {
+  return {
+    key: "/books/OL700M",
+    title: work.title ?? "A Catalogue Edition",
+    number_of_pages: pages,
+    publishers: ["Test Publisher"],
+    publish_date: "1969-03-01",
+    isbn_10: ["0441478123"],
+    isbn_13: ["9780441478125"],
+    languages: [{ key: "/languages/eng" }],
+    works: [{ key: work.key ?? BASE_WORK.key! }],
+  };
+}
+
 beforeEach(async () => {
   fake = createFakeOpenLibraryClient();
+  fake.getEditions.mockResolvedValue([editionFor(223)]);
   context = await createCatalogTestContext(fake.client);
 });
 
@@ -71,7 +86,13 @@ async function addValidBook() {
 
 describe("POST /api/books", () => {
   it("adds a verified catalogue book in the initial unread state", async () => {
-    const book = await addValidBook();
+    mockWork();
+    const response = await postBook({
+      ...ADD_BODY,
+      totalPages: 999,
+    });
+    expect(response.status).toBe(201);
+    const book = addBookResponseSchema.parse(response.body).data;
 
     expect(book).toMatchObject({
       title: "The Left Hand of Darkness",
@@ -82,6 +103,13 @@ describe("POST /api/books", () => {
       blurb: "A landmark work of science fiction.",
       catalogWorkKey: "/works/OL700W",
       publishedYear: 1969,
+      publishedDate: "1969-03-01",
+      publisher: "Test Publisher",
+      isbn10: "0441478123",
+      isbn13: "9780441478125",
+      editionKey: "/books/OL700M",
+      language: "English",
+      subjects: ["Science fiction"],
       totalPages: 223,
       currentPage: 0,
       isRead: false,
@@ -126,9 +154,8 @@ describe("POST /api/books", () => {
     expect(fake.getWork).not.toHaveBeenCalled();
   });
 
-  it("rejects missing, negative, fractional, zero, and string page counts", async () => {
+  it("rejects negative, fractional, zero, and string page counts", async () => {
     for (const body of [
-      { workKey: "/works/OL700W", category: "Fiction" },
       { ...ADD_BODY, totalPages: -1 },
       { ...ADD_BODY, totalPages: 0 },
       { ...ADD_BODY, totalPages: 223.5 },
@@ -222,6 +249,13 @@ describe("POST /api/books", () => {
       },
       author: "J. R. R. Tolkien",
     });
+    fake.getEditions.mockResolvedValue([
+      editionFor(310, {
+        key: "/works/OL703W",
+        title: "The Hobbit",
+        authors: [{ author: { key: "/authors/OL900A" } }],
+      }),
+    ]);
 
     const response = await postBook({
       workKey: "/works/OL703W",
@@ -260,6 +294,19 @@ describe("POST /api/books", () => {
     fake.getWork.mockImplementation(async (workId) =>
       workId === "OL701W" ? fictionWork : nonfictionWork,
     );
+    fake.getEditions.mockImplementation(async (workId) => [
+      {
+        ...editionFor(
+          workId === "OL701W" ? 223 : 180,
+          workId === "OL701W" ? fictionWork : nonfictionWork,
+        ),
+        key: workId === "OL701W" ? "/books/OL701M" : "/books/OL702M",
+        isbn_10: [workId === "OL701W" ? "1111111111" : "2222222222"],
+        isbn_13: [
+          workId === "OL701W" ? "9781111111111" : "9782222222222",
+        ],
+      },
+    ]);
     fake.getAuthor.mockResolvedValue("Shelf Author");
 
     const fiction = await postBook({
@@ -375,6 +422,123 @@ describe("POST /api/books", () => {
     ).toHaveLength(1);
   });
 
+  it("rejects a duplicate edition even when the work key differs", async () => {
+    await addValidBook();
+
+    const otherWork: OpenLibraryWork = {
+      ...BASE_WORK,
+      key: "/works/OL799W",
+      title: "The Left Hand of Darkness (Anniversary Edition)",
+    };
+    mockWork({ work: otherWork });
+    fake.getEditions.mockResolvedValue([
+      {
+        ...editionFor(223, otherWork),
+        key: "/books/OL799M",
+        works: [{ key: "/works/OL799W" }],
+        isbn_10: ["0441478123"],
+        isbn_13: ["9780441478125"],
+      },
+    ]);
+
+    const response = await postBook({
+      workKey: "/works/OL799W",
+      category: "Fiction",
+      isbn: "9780441478125",
+    });
+
+    expect(response.status).toBe(409);
+    expect(bookAlreadyExistsErrorSchema.safeParse(response.body).success).toBe(
+      true,
+    );
+    expect(await context.db.books.countDocuments()).toBe(7);
+  });
+
+  it("uses the exact edition selected in the details view", async () => {
+    mockWork();
+    fake.getEditions.mockResolvedValue([
+      {
+        ...editionFor(310),
+        key: "/books/OL700M",
+        isbn_10: ["1111111111"],
+        isbn_13: ["9781111111111"],
+      },
+      {
+        ...editionFor(223),
+        key: "/books/OL701M",
+        isbn_10: ["0441478123"],
+        isbn_13: ["9780441478125"],
+      },
+    ]);
+
+    const response = await postBook({
+      ...ADD_BODY,
+      isbn: "9781111111111",
+      editionKey: "/books/OL701M",
+    });
+
+    expect(response.status).toBe(201);
+    const book = addBookResponseSchema.parse(response.body).data;
+    expect(book.totalPages).toBe(223);
+    expect(book.editionKey).toBe("/books/OL701M");
+    expect(book.isbn13).toBe("9780441478125");
+  });
+
+  it("stores an edition without a reliable page count as unavailable", async () => {
+    mockWork();
+    fake.getEditions.mockResolvedValue([]);
+
+    const response = await postBook(ADD_BODY);
+
+    expect(response.status).toBe(201);
+    const book = addBookResponseSchema.parse(response.body).data;
+    expect(book.totalPages).toBeNull();
+    expect(book.currentPage).toBe(0);
+    expect(book.isRead).toBe(false);
+    expect(await context.db.books.countDocuments()).toBe(7);
+
+    const progress = await request(context.app)
+      .put(`/api/books/${book.id}/progress`)
+      .send({ page: 10 });
+    expect(progress.status).toBe(422);
+    expect(progress.body.error.code).toBe("PAGE_COUNT_UNAVAILABLE");
+
+    const finished = await request(context.app)
+      .put(`/api/books/${book.id}`)
+      .send({ isRead: true });
+    expect(finished.status).toBe(422);
+    expect(finished.body.error.code).toBe("PAGE_COUNT_UNAVAILABLE");
+  });
+
+  it("prefers the edition matching the supplied ISBN hint", async () => {
+    mockWork();
+    fake.getEditions.mockResolvedValue([
+      {
+        ...editionFor(310),
+        key: "/books/OL700M",
+        isbn_10: ["1111111111"],
+        isbn_13: ["9781111111111"],
+      },
+      {
+        ...editionFor(223),
+        key: "/books/OL701M",
+        isbn_10: ["0441478123"],
+        isbn_13: ["9780441478125"],
+      },
+    ]);
+
+    const response = await postBook({
+      ...ADD_BODY,
+      isbn: "9780441478125",
+    });
+
+    expect(response.status).toBe(201);
+    const book = addBookResponseSchema.parse(response.body).data;
+    expect(book.totalPages).toBe(223);
+    expect(book.editionKey).toBe("/books/OL701M");
+    expect(book.isbn13).toBe("9780441478125");
+  });
+
   it("handles unavailable catalogue metadata without inserting a book", async () => {
     fake.getWork.mockRejectedValue(
       new ApiError(
@@ -400,6 +564,12 @@ describe("POST /api/books", () => {
         title: "A Minimal Catalogue Work",
       },
     });
+    fake.getEditions.mockResolvedValue([
+      editionFor(111, {
+        key: "/works/OL704W",
+        title: "A Minimal Catalogue Work",
+      }),
+    ]);
 
     const response = await postBook({
       workKey: "/works/OL704W",
@@ -417,7 +587,7 @@ describe("POST /api/books", () => {
       coverTint: "#e8e2d6",
       blurb: "No description is available for this work.",
       catalogWorkKey: "/works/OL704W",
-      publishedYear: null,
+      publishedYear: 1969,
       totalPages: 111,
       currentPage: 0,
       isRead: false,
@@ -438,6 +608,7 @@ describe("POST /api/books", () => {
         databaseName,
       });
       firstFake.getWork.mockResolvedValue(BASE_WORK);
+      firstFake.getEditions.mockResolvedValue([editionFor(223)]);
       firstFake.getAuthor.mockResolvedValue("Ursula K. Le Guin");
 
       const addResponse = await request(first.app)

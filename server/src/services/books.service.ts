@@ -28,9 +28,18 @@ export function createBooksService(database: AppDatabase) {
     if (!book) return null;
 
     if (isRead) {
+      if (book.totalPages === null) {
+        throw new ApiError(
+          422,
+          "PAGE_COUNT_UNAVAILABLE",
+          "This book has no verified page count, so it cannot be marked as finished.",
+        );
+      }
+
+      const totalPages = book.totalPages;
       const alreadyRead =
         book.isRead &&
-        book.currentPage === book.totalPages &&
+        book.currentPage === totalPages &&
         book.finishedOn !== null;
 
       if (alreadyRead) return mapBookDocument(book);
@@ -46,7 +55,7 @@ export function createBooksService(database: AppDatabase) {
       {
         $set: isRead
           ? {
-              currentPage: book.totalPages,
+              currentPage: book.totalPages as number,
               isRead: true,
               finishedOn: book.finishedOn ?? todayIsoDate(),
               updatedAt: nowIso(),
@@ -70,6 +79,14 @@ export function createBooksService(database: AppDatabase) {
   ): Promise<Book | null> {
     const book = await database.books.findOne({ _id: id });
     if (!book) return null;
+
+    if (book.totalPages === null) {
+      throw new ApiError(
+        422,
+        "PAGE_COUNT_UNAVAILABLE",
+        "This book has no verified page count, so reading progress cannot be recorded for it.",
+      );
+    }
 
     if (page > book.totalPages) {
       throw new ApiError(

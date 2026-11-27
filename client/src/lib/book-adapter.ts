@@ -18,6 +18,10 @@ export function toUiBook(book: ApiBook): Book {
     cover: book.cover,
     coverTint: book.coverTint,
     blurb: book.blurb,
+    catalogWorkKey: book.catalogWorkKey,
+    isbn10: book.isbn10 ?? null,
+    isbn13: book.isbn13 ?? null,
+    editionKey: book.editionKey ?? null,
   };
 }
 

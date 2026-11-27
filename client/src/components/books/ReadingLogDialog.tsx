@@ -13,8 +13,6 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { useReadingLog } from "@/context/reading-log-context";
 import {
@@ -41,7 +39,8 @@ interface FormValues {
   page: number;
 }
 
-function ReadingLogForm({ book, onDone }: ReadingLogFormProps) {
+function ReadingLogProgressForm({ book, onDone }: ReadingLogFormProps) {
+  const totalPages = book.pages ?? 0;
   const { log, updatePage, setReadStatus, savingBookIds } = useReadingLog();
   const stored = log[book.id];
   const currentPage = stored?.page ?? 0;
@@ -56,9 +55,9 @@ function ReadingLogForm({ book, onDone }: ReadingLogFormProps) {
           .number({ error: "Enter a page number." })
           .int("Use a whole page number.")
           .min(0, "Pages begin at 0.")
-          .max(book.pages, `This book has ${book.pages} pages.`),
+          .max(totalPages, `This book has ${totalPages} pages.`),
       }),
-    [book.pages],
+    [totalPages],
   );
 
   const form = useForm<FormValues>({
@@ -71,15 +70,7 @@ function ReadingLogForm({ book, onDone }: ReadingLogFormProps) {
   const safePage = Number.isFinite(watchedPage)
     ? clampPage(watchedPage, book)
     : 0;
-  const percentage = Math.round((safePage / book.pages) * 100);
-  const hasError = Boolean(form.formState.errors.page);
-
-  const setPage = (value: number) => {
-    form.setValue("page", clampPage(value, book), {
-      shouldDirty: true,
-      shouldValidate: true,
-    });
-  };
+  const percentage = Math.round((safePage / totalPages) * 100);
 
   const handleSaveFailure = (message: string) => {
     const friendly =
@@ -103,13 +94,13 @@ function ReadingLogForm({ book, onDone }: ReadingLogFormProps) {
       return;
     }
 
-    if (page >= book.pages) {
+    if (page >= totalPages) {
       toast.success(`“${book.title}” is finished.`, {
         description: "Another one for the season shelf.",
       });
     } else {
       toast.success(`Saved at page ${page}.`, {
-        description: `${book.title} · ${Math.round((page / book.pages) * 100)}% complete`,
+        description: `${book.title} · ${Math.round((page / totalPages) * 100)}% complete`,
       });
     }
 
@@ -121,7 +112,7 @@ function ReadingLogForm({ book, onDone }: ReadingLogFormProps) {
   };
 
   const handleFinish = () => {
-    void savePage(book.pages);
+    void savePage(totalPages);
   };
 
   const handleMarkUnread = async () => {
@@ -151,9 +142,9 @@ function ReadingLogForm({ book, onDone }: ReadingLogFormProps) {
           <div>
             <p className="eyebrow text-ink-soft">Your place</p>
             <p className="mt-2 font-display text-[2rem] leading-none tracking-[-0.03em] text-forest">
-              {safePage}
+              {safePage}{" "}
               <span className="ml-1.5 font-sans text-xs font-medium tracking-normal text-ink-soft">
-                of {book.pages} pages
+                of {totalPages} pages
               </span>
             </p>
           </div>
@@ -168,7 +159,7 @@ function ReadingLogForm({ book, onDone }: ReadingLogFormProps) {
           render={({ field }) => (
             <Slider
               min={0}
-              max={book.pages}
+              max={totalPages}
               step={1}
               value={[Number.isFinite(field.value) ? field.value : 0]}
               onValueChange={([value]) => field.onChange(value)}
@@ -179,61 +170,10 @@ function ReadingLogForm({ book, onDone }: ReadingLogFormProps) {
           )}
         />
 
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5">
-            <Label
-              htmlFor="reading-page"
-              className="text-[0.625rem] font-semibold uppercase tracking-[0.14em] text-ink-soft"
-            >
-              Page
-            </Label>
-            <Input
-              id="reading-page"
-              type="number"
-              inputMode="numeric"
-              min={0}
-              max={book.pages}
-              aria-invalid={hasError}
-              aria-describedby={hasError ? "reading-page-error" : undefined}
-              disabled={saving}
-              className="h-8 w-16 border-0 bg-transparent px-1 text-center font-display text-lg text-forest shadow-none focus-visible:ring-0"
-              {...form.register("page", { valueAsNumber: true })}
-            />
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-8 border-line bg-surface px-3 text-xs"
-              disabled={saving}
-              onClick={() => setPage(safePage - 10)}
-            >
-              −10
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-8 border-line bg-surface px-3 text-xs"
-              disabled={saving}
-              onClick={() => setPage(safePage + 10)}
-            >
-              +10
-            </Button>
-          </div>
+        <div className="mt-2 flex items-center justify-between text-[0.625rem] font-medium tracking-[0.08em] text-ink-soft uppercase">
+          <span>Page 0</span>
+          <span>Page {totalPages}</span>
         </div>
-
-        {hasError ? (
-          <p
-            id="reading-page-error"
-            className="mt-3 text-xs font-medium text-rust"
-            role="alert"
-          >
-            {form.formState.errors.page?.message}
-          </p>
-        ) : null}
       </div>
 
       {saveError ? (
@@ -303,6 +243,36 @@ function ReadingLogForm({ book, onDone }: ReadingLogFormProps) {
   );
 }
 
+function UnavailableReadingProgress({ book }: { book: Book }) {
+  return (
+    <div
+      role="status"
+      className="mt-7 rounded-[20px] border border-gold/30 bg-gold/[0.06] p-5"
+    >
+      <p className="font-display text-xl leading-tight text-ink">
+        Page count unavailable
+      </p>
+      <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+        Open Library has not provided a verified page count for this edition, so
+        Foxglove cannot record page progress without inventing a number.
+        Progress tracking will become available when a reliable edition count is
+        found.
+      </p>
+      <p className="mt-3 text-xs leading-relaxed text-ink-soft">
+        {book.title} remains on your shelf and can be opened again at any time.
+      </p>
+    </div>
+  );
+}
+
+function ReadingLogForm({ book, onDone }: ReadingLogFormProps) {
+  if (book.pages === null) {
+    return <UnavailableReadingProgress book={book} />;
+  }
+
+  return <ReadingLogProgressForm book={book} onDone={onDone} />;
+}
+
 export function ReadingLogDialog({
   book,
   open,
@@ -345,7 +315,10 @@ export function ReadingLogDialog({
                 {book.category === "fiction" ? "Fiction" : "Nonfiction"}
               </p>
               <p>
-                {book.pages} pages ·{" "}
+                {book.pages === null
+                  ? "Page count unavailable"
+                  : `${book.pages} pages`}{" "}
+                ·{" "}
                 {book.published === "Unknown"
                   ? "Publication year unknown"
                   : `First published ${book.published}`}

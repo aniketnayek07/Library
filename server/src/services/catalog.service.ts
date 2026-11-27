@@ -8,11 +8,16 @@ import type {
 import { env } from "../config/env.js";
 import {
   openLibraryAuthorRefSchema,
+  type OpenLibraryEdition,
   type OpenLibrarySearchDoc,
   type OpenLibraryWork,
 } from "../schemas/open-library.schemas.js";
 import { ApiError } from "../utils/api-error.js";
-import { createCachedLoader, TtlCache } from "../utils/ttl-cache.js";
+import {
+  createCachedLoader,
+  TtlCache,
+  type CacheMetrics,
+} from "../utils/ttl-cache.js";
 import {
   createOpenLibraryClient,
   type OpenLibraryClient,
@@ -26,12 +31,28 @@ const AUTHOR_KEY_PATTERN = /^(?:\/authors\/)?(OL\d+A)$/i;
 
 export interface CatalogService {
   search(query: CatalogSearchQuery): Promise<CatalogSearchData>;
-  getWork(workId: string): Promise<CatalogWork>;
+  getWork(
+    workId: string,
+    options?: { isbn?: string | null; editionKey?: string | null },
+  ): Promise<CatalogWork>;
+  getCacheMetrics(): CatalogCacheMetrics;
+}
+
+export interface CatalogCacheMetrics {
+  search: Readonly<CacheMetrics>;
+  work: Readonly<CacheMetrics>;
+  edition: Readonly<CacheMetrics>;
+  author: Readonly<CacheMetrics>;
 }
 
 export interface CatalogServiceOptions {
   client?: OpenLibraryClient;
   cacheTtlMs?: number;
+  searchCacheTtlMs?: number;
+  workCacheTtlMs?: number;
+  editionCacheTtlMs?: number;
+  authorCacheTtlMs?: number;
+  staleTtlMs?: number;
   now?: () => number;
   openLibraryBaseUrl?: string;
 }
@@ -70,11 +91,16 @@ function normalizeSubjects(values: Array<string | null> | undefined) {
   ].slice(0, MAX_SUBJECTS);
 }
 
-function normalizeIsbn(values: Array<string | null> | undefined) {
+function firstIsbnValue(values: Array<string | null> | undefined) {
   return (
     values?.map((value) => value?.trim()).find((value) => Boolean(value)) ??
     null
   );
+}
+
+function normalizeEditionKey(value: string | null | undefined) {
+  const match = value?.trim().match(/^(?:\/books\/)?(OL\d+M)$/i);
+  return match ? `/books/${match[1].toUpperCase()}` : null;
 }
 
 function normalizeCoverId(value: number | null | undefined) {
@@ -97,6 +123,144 @@ function coverUrl(coverId: number | null) {
 
 function openLibraryUrl(baseUrl: string, workKey: string) {
   return `${baseUrl.replace(/\/$/, "")}${workKey}`;
+}
+
+const LANGUAGE_NAMES: Record<string, string> = {
+  eng: "English",
+  en: "English",
+  spa: "Spanish",
+  fre: "French",
+  fra: "French",
+  ger: "German",
+  deu: "German",
+  ita: "Italian",
+  por: "Portuguese",
+  rus: "Russian",
+  jpn: "Japanese",
+  chi: "Chinese",
+  zho: "Chinese",
+  ara: "Arabic",
+  dut: "Dutch",
+  nld: "Dutch",
+  swe: "Swedish",
+  pol: "Polish",
+  tur: "Turkish",
+  kor: "Korean",
+  hin: "Hindi",
+};
+
+function editionLanguage(edition: OpenLibraryEdition) {
+  const key = edition.languages?.[0]?.key;
+  if (!key) return null;
+
+  const code = key.split("/").pop()?.toLowerCase();
+  return code ? (LANGUAGE_NAMES[code] ?? code) : null;
+}
+
+function normalizeIsbn(value: string | null | undefined) {
+  const digits = value?.replace(/[^0-9Xx]/g, "").toUpperCase();
+  return digits && (digits.length === 10 || digits.length === 13) ? digits : null;
+}
+
+function firstIsbn(values: Array<string | null> | undefined) {
+  for (const value of values ?? []) {
+    const normalized = normalizeIsbn(value);
+    if (normalized) return normalized;
+  }
+
+  return null;
+}
+
+interface EditionMetadata {
+  editionKey: string | null;
+  pageCount: number | null;
+  publisher: string | null;
+  publishedDate: string | null;
+  isbn10: string | null;
+  isbn13: string | null;
+  language: string | null;
+}
+
+function selectEdition(
+  workKey: string,
+  workTitle: string,
+  editions: OpenLibraryEdition[],
+  isbnHint: string | null,
+  editionKeyHint: string | null,
+): EditionMetadata | null {
+  const normalizedWorkTitle = workTitle.trim().toLowerCase();
+  const normalizedWorkKey = workKey.toLowerCase();
+
+  const candidates = editions
+    .filter((edition) => {
+      if (!edition.works || edition.works.length === 0) return true;
+
+      return edition.works.some(
+        (work) => work.key.toLowerCase() === normalizedWorkKey,
+      );
+    })
+    .map((edition) => {
+      const normalizedEditionTitle = edition.title?.trim().toLowerCase() ?? "";
+      const language = editionLanguage(edition);
+      const isbn10 = firstIsbn(edition.isbn_10);
+      const isbn13 = firstIsbn(edition.isbn_13);
+      const pageCount =
+        typeof edition.number_of_pages === "number" &&
+        Number.isInteger(edition.number_of_pages) &&
+        edition.number_of_pages > 0
+          ? edition.number_of_pages
+          : null;
+
+      let score = 0;
+
+      if (editionKeyHint && edition.key === editionKeyHint) {
+        score += 1_000;
+      }
+
+      if (
+        isbnHint &&
+        (isbnHint === isbn10 || isbnHint === isbn13)
+      ) {
+        score += 100;
+      }
+
+      if (pageCount !== null) score += 20;
+
+      if (normalizedEditionTitle === normalizedWorkTitle) score += 8;
+      else if (
+        normalizedEditionTitle &&
+        normalizedEditionTitle.includes(normalizedWorkTitle)
+      ) {
+        score += 3;
+      }
+
+      if (language === "English") score += 2;
+      if (!edition.translation_of) score += 1;
+      if (edition.publishers?.some((publisher) => publisher?.trim())) score += 1;
+
+      return { edition, score, language, pageCount, isbn10, isbn13 };
+    })
+    .sort(
+      (left, right) =>
+        right.score - left.score ||
+        left.edition.key.localeCompare(right.edition.key),
+    );
+
+  const selected = candidates[0];
+  if (!selected) return null;
+
+  return {
+    editionKey: selected.edition.key,
+    pageCount: selected.pageCount,
+    publisher:
+      selected.edition.publishers
+        ?.map((publisher) => publisher?.trim())
+        .find((publisher): publisher is string => Boolean(publisher)) ?? null,
+    publishedDate: selected.edition.publish_date?.trim() || null,
+    isbn10: selected.isbn10,
+    isbn13: selected.isbn13,
+    language: selected.language,
+  };
 }
 
 function normalizeDescription(
@@ -141,6 +305,9 @@ function normalizeSearchDoc(
   }
 
   const coverId = normalizeCoverId(doc.cover_i);
+  const editionKey = (doc.edition_key ?? [])
+    .map((value) => normalizeEditionKey(value))
+    .find((value): value is string => Boolean(value));
 
   return {
     workKey,
@@ -149,7 +316,8 @@ function normalizeSearchDoc(
     publicationYear: normalizePublicationYear(doc.first_publish_year),
     coverId,
     coverUrl: coverUrl(coverId),
-    isbn: normalizeIsbn(doc.isbn),
+    isbn: firstIsbnValue(doc.isbn),
+    ...(editionKey ? { editionKey } : {}),
     subjects: normalizeSubjects(doc.subject),
     openLibraryUrl: openLibraryUrl(baseUrl, workKey),
   };
@@ -157,17 +325,66 @@ function normalizeSearchDoc(
 
 export function createCatalogService({
   client = createOpenLibraryClient(),
-  cacheTtlMs = env.CATALOG_CACHE_TTL_MS,
+  cacheTtlMs,
+  searchCacheTtlMs,
+  workCacheTtlMs,
+  editionCacheTtlMs,
+  authorCacheTtlMs,
+  staleTtlMs = env.CATALOG_STALE_TTL_MS,
   now = () => Date.now(),
   openLibraryBaseUrl = env.OPEN_LIBRARY_BASE_URL,
 }: CatalogServiceOptions = {}): CatalogService {
-  const searchCache = new TtlCache<CatalogSearchData>(cacheTtlMs, now);
-  const workCache = new TtlCache<CatalogWork>(cacheTtlMs, now);
-  const authorNameCache = new TtlCache<string | null>(cacheTtlMs, now);
+  const searchTtlMs =
+    searchCacheTtlMs ?? cacheTtlMs ?? env.CATALOG_SEARCH_CACHE_TTL_MS;
+  const workTtlMs = workCacheTtlMs ?? env.CATALOG_WORK_CACHE_TTL_MS;
+  const editionTtlMs = editionCacheTtlMs ?? workTtlMs;
+  const authorTtlMs =
+    authorCacheTtlMs ?? env.CATALOG_AUTHOR_CACHE_TTL_MS;
+
+  const searchCache = new TtlCache<CatalogSearchData>(
+    searchTtlMs,
+    now,
+    250,
+    staleTtlMs,
+  );
+  const workCache = new TtlCache<CatalogWork>(
+    workTtlMs,
+    now,
+    250,
+    staleTtlMs,
+  );
+  const editionCache = new TtlCache<OpenLibraryEdition[]>(
+    editionTtlMs,
+    now,
+    250,
+    staleTtlMs,
+  );
+  const authorNameCache = new TtlCache<string | null>(
+    authorTtlMs,
+    now,
+    500,
+    staleTtlMs,
+  );
 
   const loadSearch = createCachedLoader(searchCache, new Map());
   const loadWork = createCachedLoader(workCache, new Map());
+  const loadEditions = createCachedLoader(editionCache, new Map());
   const loadAuthor = createCachedLoader(authorNameCache, new Map());
+
+  async function loadWithStale<T>(
+    cache: TtlCache<T>,
+    loader: (key: string, load: () => Promise<T>) => Promise<T>,
+    key: string,
+    load: () => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await loader(key, load);
+    } catch (error) {
+      const stale = cache.getStale(key);
+      if (stale !== undefined) return stale;
+      throw error;
+    }
+  }
 
   async function resolveAuthors(work: OpenLibraryWork) {
     const authorIds = new Set<string>();
@@ -180,41 +397,39 @@ export function createCatalogService({
       if (authorId) authorIds.add(authorId);
     }
 
-    const names = new Set<string>();
-    let lookups = 0;
+    const orderedIds = [...authorIds];
+    const namesById = new Map<string, string | null>();
+    const missingIds: string[] = [];
 
-    for (const authorId of authorIds) {
+    for (const authorId of orderedIds) {
       const cached = authorNameCache.get(authorId);
-
       if (cached !== undefined) {
-        if (cached) names.add(cached);
-        continue;
-      }
-
-      if (lookups >= MAX_AUTHOR_LOOKUPS) continue;
-      lookups += 1;
-
-      try {
-        const name = await loadAuthor(authorId, () =>
-          client.getAuthor(authorId),
-        );
-
-        if (name) names.add(name);
-      } catch (error) {
-        if (
-          error instanceof ApiError &&
-          [
-            "CATALOG_RATE_LIMITED",
-            "CATALOG_TIMEOUT",
-            "CATALOG_UNAVAILABLE",
-          ].includes(error.code)
-        ) {
-          break;
-        }
+        namesById.set(authorId, cached);
+      } else if (missingIds.length < MAX_AUTHOR_LOOKUPS) {
+        missingIds.push(authorId);
       }
     }
 
-    return [...names];
+    await Promise.all(
+      missingIds.map(async (authorId) => {
+        try {
+          const name = await loadWithStale(
+            authorNameCache,
+            loadAuthor,
+            authorId,
+            () => client.getAuthor(authorId),
+          );
+          namesById.set(authorId, name);
+        } catch {
+          // A single author failure must not hide the rest of the work.
+          namesById.set(authorId, null);
+        }
+      }),
+    );
+
+    return orderedIds
+      .map((authorId) => namesById.get(authorId))
+      .filter((name): name is string => Boolean(name));
   }
 
   async function search(query: CatalogSearchQuery): Promise<CatalogSearchData> {
@@ -223,7 +438,7 @@ export function createCatalogService({
     const pageSize = query.limit;
     const cacheKey = `${normalizedQuery.toLowerCase()}|${page}|${pageSize}`;
 
-    return loadSearch(cacheKey, async () => {
+    return loadWithStale(searchCache, loadSearch, cacheKey, async () => {
       const result = await client.search({
         query: normalizedQuery,
         page,
@@ -248,10 +463,20 @@ export function createCatalogService({
     });
   }
 
-  async function getWork(workId: string): Promise<CatalogWork> {
-    return loadWork(workId, async () => {
-      const work = await client.getWork(workId);
-      const workKey = `/works/${workId.toUpperCase()}`;
+  async function getWork(
+    workId: string,
+    options: { isbn?: string | null; editionKey?: string | null } = {},
+  ): Promise<CatalogWork> {
+    const normalizedWorkId = workId.toUpperCase();
+    const isbnHint = normalizeIsbn(options.isbn);
+    const editionKeyHint = normalizeEditionKey(options.editionKey);
+    const cacheKey = `${normalizedWorkId}|${isbnHint ?? ""}|${
+      editionKeyHint ?? ""
+    }`;
+
+    return loadWithStale(workCache, loadWork, cacheKey, async () => {
+      const work = await client.getWork(normalizedWorkId);
+      const workKey = `/works/${normalizedWorkId}`;
       const title = work.title?.trim();
       const coverId = normalizeCoverId(
         work.covers?.find((value) => typeof value === "number"),
@@ -268,22 +493,63 @@ export function createCatalogService({
         );
       }
 
+      let editionMetadata: EditionMetadata | null = null;
+
+      try {
+        const editions = await loadWithStale(
+          editionCache,
+          loadEditions,
+          normalizedWorkId,
+          () => client.getEditions(normalizedWorkId),
+        );
+        editionMetadata = selectEdition(
+          workKey,
+          title,
+          editions,
+          isbnHint,
+          editionKeyHint,
+        );
+      } catch {
+        // Work details remain useful without edition metadata.
+      }
+
+      const editionYear = normalizePublicationYear(
+        Number(editionMetadata?.publishedDate?.match(/\d{4}/)?.[0]),
+      );
+
       return {
         workKey,
         title,
         description: normalizeDescription(work.description),
         authors: await resolveAuthors(work),
-        publicationYear,
+        publicationYear: publicationYear ?? editionYear,
         coverId,
         coverUrl: coverUrl(coverId),
         subjects: normalizeSubjects(work.subjects),
         openLibraryUrl: openLibraryUrl(openLibraryBaseUrl, workKey),
+        editionKey: editionMetadata?.editionKey ?? null,
+        pageCount: editionMetadata?.pageCount ?? null,
+        publisher: editionMetadata?.publisher ?? null,
+        publishedDate: editionMetadata?.publishedDate ?? null,
+        isbn10: editionMetadata?.isbn10 ?? null,
+        isbn13: editionMetadata?.isbn13 ?? null,
+        language: editionMetadata?.language ?? null,
       };
     });
+  }
+
+  function getCacheMetrics(): CatalogCacheMetrics {
+    return {
+      search: searchCache.getMetrics(),
+      work: workCache.getMetrics(),
+      edition: editionCache.getMetrics(),
+      author: authorNameCache.getMetrics(),
+    };
   }
 
   return {
     search,
     getWork,
+    getCacheMetrics,
   };
 }

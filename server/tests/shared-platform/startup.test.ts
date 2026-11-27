@@ -1,14 +1,12 @@
 import request from "supertest";
 import { afterEach, describe, expect, it } from "vitest";
 
-import {
-  loadSharedDatabaseEnv,
-  loadSharedEnv,
-} from "../../src/shared-platform/config/env.js";
+import { loadSharedEnv } from "../../src/shared-platform/config/env.js";
 import { isSharedPlatformEnabled } from "../../src/shared-platform/mode.js";
-import { createSharedPlatformApp } from "../../src/shared-platform/app.js";
-import { validateSharedPlatformStartup } from "../../src/shared-platform/startup.js";
-import type { AuthConfig } from "../../src/shared-platform/auth/types.js";
+import {
+  createSharedPlatformApp,
+  validateSharedPlatformStartup,
+} from "../../src/shared-platform/startup.js";
 import {
   closeSharedTestContext,
   createInitializedSharedTestContext,
@@ -16,111 +14,30 @@ import {
   type SharedTestContext,
 } from "../helpers/shared-test-context.js";
 
-const DATABASE_ENV = {
-  SHARED_PLATFORM: "true",
-  SHARED_MONGODB_URI: "mongodb://127.0.0.1:27017",
-  SHARED_MONGODB_DB: "foxglove_shared_library",
-};
-
-const AUTH_ENV = {
-  AUTH_JWT_SECRET: "test-secret-at-least-32-characters-long",
-  AUTH_JWT_ISSUER: "foxglove-test",
-  AUTH_JWT_AUDIENCE: "foxglove-test-api",
-  AUTH_ACCESS_TOKEN_TTL: "900",
-  AUTH_REFRESH_IDLE_TTL: "604800",
-  AUTH_REFRESH_ABSOLUTE_TTL: "2592000",
-  AUTH_COOKIE_SECURE: "false",
-  AUTH_COOKIE_SAME_SITE: "lax",
-  AUTH_COOKIE_NAME: "foxglove_refresh",
-  AUTH_ALLOWED_ORIGINS: "http://localhost:5173",
-};
-
-function authConfig(): AuthConfig {
-  return {
-    jwtSecret: AUTH_ENV.AUTH_JWT_SECRET,
-    issuer: AUTH_ENV.AUTH_JWT_ISSUER,
-    audience: AUTH_ENV.AUTH_JWT_AUDIENCE,
-    accessTokenTtlSeconds: 900,
-    refreshIdleTtlSeconds: 604800,
-    refreshAbsoluteTtlSeconds: 2592000,
-    cookieName: AUTH_ENV.AUTH_COOKIE_NAME,
-    cookieSecure: false,
-    cookieSameSite: "lax",
-    allowedOrigins: ["http://localhost:5173"],
-    refreshReuseGraceMs: 0,
-  };
-}
-
 describe("shared-platform environment", () => {
-  it("accepts the approved shared database and manual auth configuration", () => {
-    const env = loadSharedEnv({ ...DATABASE_ENV, ...AUTH_ENV });
+  it("accepts the approved shared database and configuration", () => {
+    const env = loadSharedEnv({
+      SHARED_PLATFORM: "true",
+      SHARED_MONGODB_URI: "mongodb://127.0.0.1:27017",
+      SHARED_MONGODB_DB: "foxglove_shared_library",
+    });
 
     expect(env.SHARED_MONGODB_DB).toBe("foxglove_shared_library");
     expect(env.SHARED_PORT).toBe(4001);
-    expect(env.AUTH_ALLOWED_ORIGINS).toEqual(["http://localhost:5173"]);
-    expect(env.AUTH_ACCESS_TOKEN_TTL).toBe(900);
-  });
-
-  it("accepts database-only setup configuration without auth secrets", () => {
-    const env = loadSharedDatabaseEnv(DATABASE_ENV);
-
-    expect(env.SHARED_MONGODB_DB).toBe("foxglove_shared_library");
   });
 
   it("requires shared platform mode to be explicit", () => {
     expect(() =>
-      loadSharedDatabaseEnv({
+      loadSharedEnv({
         SHARED_MONGODB_URI: "mongodb://127.0.0.1:27017",
         SHARED_MONGODB_DB: "foxglove_shared_library",
       }),
     ).toThrow(/SHARED_PLATFORM must be true/);
   });
 
-  it("requires manual auth configuration for shared startup", () => {
-    expect(() => loadSharedEnv(DATABASE_ENV)).toThrow(
-      /AUTH_JWT_SECRET|AUTH_ALLOWED_ORIGINS/,
-    );
-  });
-
-  it("rejects invalid auth token durations and cookie settings", () => {
-    expect(() =>
-      loadSharedEnv({
-        ...DATABASE_ENV,
-        ...AUTH_ENV,
-        AUTH_REFRESH_IDLE_TTL: "2592000",
-      }),
-    ).toThrow(/AUTH_REFRESH_IDLE_TTL/);
-
-    expect(() =>
-      loadSharedEnv({
-        ...DATABASE_ENV,
-        ...AUTH_ENV,
-        AUTH_COOKIE_SAME_SITE: "none",
-        AUTH_COOKIE_SECURE: "false",
-      }),
-    ).toThrow(/AUTH_COOKIE_SECURE/);
-  });
-
-  it("rejects invalid authorized origins and wildcard CORS", () => {
-    expect(() =>
-      loadSharedEnv({
-        ...DATABASE_ENV,
-        ...AUTH_ENV,
-        AUTH_ALLOWED_ORIGINS: "not-a-url",
-      }),
-    ).toThrow(/AUTH_ALLOWED_ORIGINS/);
-
-    expect(() =>
-      loadSharedDatabaseEnv({
-        ...DATABASE_ENV,
-        SHARED_CORS_ORIGIN: "*",
-      }),
-    ).toThrow(/explicit frontend origins/);
-  });
-
   it("does not fall back to legacy MongoDB variables", () => {
     expect(() =>
-      loadSharedDatabaseEnv({
+      loadSharedEnv({
         SHARED_PLATFORM: "true",
         MONGODB_URI: "mongodb://127.0.0.1:27017",
         MONGODB_DB: "foxglove_library",
@@ -130,15 +47,17 @@ describe("shared-platform environment", () => {
 
   it("refuses the legacy database and unapproved names", () => {
     expect(() =>
-      loadSharedDatabaseEnv({
-        ...DATABASE_ENV,
+      loadSharedEnv({
+        SHARED_PLATFORM: "true",
+        SHARED_MONGODB_URI: "mongodb://127.0.0.1:27017",
         SHARED_MONGODB_DB: "foxglove_library",
       }),
     ).toThrow(/legacy database/);
 
     expect(() =>
-      loadSharedDatabaseEnv({
-        ...DATABASE_ENV,
+      loadSharedEnv({
+        SHARED_PLATFORM: "true",
+        SHARED_MONGODB_URI: "mongodb://127.0.0.1:27017",
         SHARED_MONGODB_DB: "foxglove_something_else",
       }),
     ).toThrow(/unapproved shared-platform database/);
@@ -146,9 +65,11 @@ describe("shared-platform environment", () => {
 
   it("requires Atlas SRV in production", () => {
     expect(() =>
-      loadSharedDatabaseEnv({
+      loadSharedEnv({
         NODE_ENV: "production",
-        ...DATABASE_ENV,
+        SHARED_PLATFORM: "true",
+        SHARED_MONGODB_URI: "mongodb://127.0.0.1:27017",
+        SHARED_MONGODB_DB: "foxglove_shared_library",
       }),
     ).toThrow(/Production shared-platform mode/);
   });
@@ -158,9 +79,10 @@ describe("shared-platform environment", () => {
     const invalidUri = `https://user:${secret}@example.test`;
 
     try {
-      loadSharedDatabaseEnv({
-        ...DATABASE_ENV,
+      loadSharedEnv({
+        SHARED_PLATFORM: "true",
         SHARED_MONGODB_URI: invalidUri,
+        SHARED_MONGODB_DB: "foxglove_shared_library",
       });
       throw new Error("Expected validation to fail");
     } catch (error) {
@@ -195,7 +117,6 @@ describe("shared-platform startup validation", () => {
     expect(report.setupComplete).toBe(true);
     expect(report.indexesVerified).toBe(true);
     expect(report.counts.books).toBe(0);
-    expect(report.counts.authSessions).toBe(0);
     expect(await context.db.books.countDocuments()).toBe(0);
   });
 
@@ -212,13 +133,9 @@ describe("shared-platform startup validation", () => {
     expect(collections).toEqual([]);
   });
 
-  it("serves health publicly and protects the profile route", async () => {
+  it("serves only the shared-platform health endpoint", async () => {
     context = await createInitializedSharedTestContext();
-    const app = createSharedPlatformApp({
-      database: context.db,
-      authConfig: authConfig(),
-      corsOrigin: "http://localhost:5173",
-    });
+    const app = createSharedPlatformApp(context.db);
 
     await request(app)
       .get("/api/health")
@@ -231,24 +148,6 @@ describe("shared-platform startup validation", () => {
           setup: "complete",
         });
       });
-
-    await request(app)
-      .get("/api/v1/me")
-      .expect(401)
-      .expect((response) => {
-        expect(response.body.error.code).toBe("UNAUTHENTICATED");
-      });
-
-    await request(app)
-      .options("/api/v1/auth/refresh")
-      .set("Origin", "http://localhost:5173")
-      .set("Access-Control-Request-Method", "POST")
-      .set(
-        "Access-Control-Request-Headers",
-        "Authorization, X-Foxglove-CSRF",
-      )
-      .expect(204)
-      .expect("access-control-allow-origin", "http://localhost:5173");
 
     await request(app).get("/api/books").expect(404);
   });

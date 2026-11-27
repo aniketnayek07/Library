@@ -7,7 +7,6 @@ import { createBooksRepository } from "../../src/shared-platform/database/reposi
 import { createContributionsRepository } from "../../src/shared-platform/database/repositories/contributions.repository.js";
 import { createReadingProgressRepository } from "../../src/shared-platform/database/repositories/reading-progress.repository.js";
 import { createSystemMetaRepository } from "../../src/shared-platform/database/repositories/system-meta.repository.js";
-import { createUsersRepository } from "../../src/shared-platform/database/repositories/users.repository.js";
 import { createVideoProgressRepository } from "../../src/shared-platform/database/repositories/video-progress.repository.js";
 import {
   closeSharedTestContext,
@@ -40,6 +39,9 @@ function sampleBook(overrides: Partial<BookDocument> = {}): BookDocument {
     catalogWorkKey: "/works/OL1W",
     publishedYear: 2020,
     totalPages: 200,
+    editionKey: null,
+    pageCountSource: null,
+    metadataFetchedAt: null,
     normalizedTitle: "approved book",
     normalizedAuthor: "a. writer",
     status: "published",
@@ -68,6 +70,12 @@ const PROPOSED_BOOK = {
   totalPages: 300,
 };
 
+const PROVENANCE = {
+  editionKey: null,
+  pageCountSource: null,
+  metadataFetchedAt: null,
+};
+
 describe("shared-platform books repository", () => {
   it("returns public projections without private or progress fields", async () => {
     const repository = createBooksRepository(context.db.books);
@@ -88,6 +96,28 @@ describe("shared-platform books repository", () => {
     expect(books[0]).not.toHaveProperty("normalizedTitle");
     expect(books[0]).not.toHaveProperty("version");
     expect(books[0]).not.toHaveProperty("removedAt");
+    expect(books[0]).not.toHaveProperty("editionKey");
+    expect(books[0]).not.toHaveProperty("pageCountSource");
+    expect(books[0]).not.toHaveProperty("metadataFetchedAt");
+  });
+
+  it("stores unknown page counts with internal provenance", async () => {
+    const repository = createBooksRepository(context.db.books);
+    await repository.insertPublished(
+      sampleBook({
+        totalPages: null,
+        editionKey: "/books/OL1708777M",
+        pageCountSource: "openlibrary-edition",
+        metadataFetchedAt: TIMESTAMP,
+      }),
+    );
+
+    const [book] = await repository.findPublished();
+
+    expect(book.totalPages).toBeNull();
+    expect(book).not.toHaveProperty("editionKey");
+    expect(book).not.toHaveProperty("pageCountSource");
+    expect(book).not.toHaveProperty("metadataFetchedAt");
   });
 
   it("finds published books by id and catalogue work key", async () => {
@@ -217,6 +247,7 @@ describe("shared-platform contributions, audit and users repositories", () => {
       status: "pending",
       actorId: "usr_test_member",
       proposedBook: PROPOSED_BOOK,
+      provenance: PROVENANCE,
       note: null,
       reviewedBy: null,
       reviewedAt: null,
@@ -264,37 +295,6 @@ describe("shared-platform contributions, audit and users repositories", () => {
         "507f1f77bcf86cd799439011",
       ),
     ).resolves.toHaveLength(1);
-  });
-
-  it("stores users and updates roles without exposing them in books", async () => {
-    const repository = createUsersRepository(context.db.users);
-
-    await repository.insert({
-      _id: "usr_test_member",
-      email: "member@example.com",
-      emailNormalized: "member@example.com",
-      displayName: "Test Member",
-      passwordHash: "$argon2id$v=19$m=19456,t=2,p=1$dGVzdA$dGVzdA",
-      emailVerified: false,
-      role: "member",
-      status: "active",
-      createdAt: TIMESTAMP,
-      updatedAt: TIMESTAMP,
-      lastSeenAt: null,
-      deletedAt: null,
-    });
-
-    await expect(
-      repository.findByEmailNormalized("member@example.com"),
-    ).resolves.toMatchObject({ _id: "usr_test_member", role: "member" });
-
-    await expect(
-      repository.updateRole(
-        "usr_test_member",
-        "admin",
-        "2026-11-26T01:00:00.000Z",
-      ),
-    ).resolves.toMatchObject({ role: "admin" });
   });
 
   it("reads the setup marker through the system meta repository", async () => {

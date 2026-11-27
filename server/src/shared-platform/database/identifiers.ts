@@ -1,5 +1,4 @@
 import {
-  authEmailSchema,
   bookIdSchema,
   contributionIdSchema,
   platformUserIdSchema,
@@ -26,18 +25,6 @@ export function assertBookId(value: string): string {
 
 export function assertPlatformUserId(value: string): string {
   return parseWith(platformUserIdSchema, value, "user id");
-}
-
-export function normalizeEmail(value: string): string {
-  return parseWith(authEmailSchema, value, "email address");
-}
-
-export function assertSessionId(value: string): string {
-  if (!/^sess_[0-9a-f-]{36}$/i.test(value)) {
-    throw new Error("Invalid session id.");
-  }
-
-  return value;
 }
 
 export function assertVideoId(value: string): "welcome" {

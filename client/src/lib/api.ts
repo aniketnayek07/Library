@@ -110,18 +110,24 @@ export async function getBooks(): Promise<Book[]> {
 export interface AddBookToShelfParams {
   workKey: string;
   category: AddBookCategory;
-  totalPages: number;
+  isbn?: string | null;
+  editionKey?: string | null;
 }
 
 export async function addBookToShelf({
   workKey,
   category,
-  totalPages,
+  isbn,
+  editionKey,
 }: AddBookToShelfParams): Promise<Book> {
   try {
+    const payload: Record<string, string> = { workKey, category };
+    if (isbn) payload.isbn = isbn;
+    if (editionKey) payload.editionKey = editionKey;
+
     const response = await apiClient.post(
       "/books",
-      { workKey, category, totalPages },
+      payload,
       { timeout: CATALOGUE_API_TIMEOUT_MS },
     );
     return addBookResponseSchema.parse(response.data).data;
@@ -198,11 +204,13 @@ export async function searchCatalog({
 export async function getCatalogWork(
   workKey: string,
   signal?: AbortSignal,
+  isbn?: string | null,
 ): Promise<CatalogWork> {
   try {
     const response = await apiClient.get(
       `/catalog/book/${encodeURIComponent(workKey)}`,
       {
+        params: isbn ? { isbn } : undefined,
         signal,
         timeout: CATALOGUE_API_TIMEOUT_MS,
       },

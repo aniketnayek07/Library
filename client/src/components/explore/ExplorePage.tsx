@@ -10,6 +10,8 @@ import { CatalogSearch } from "@/components/explore/CatalogSearch";
 import { CatalogSearchFeedback } from "@/components/explore/CatalogSearchFeedback";
 import { ExploreDiscover } from "@/components/explore/ExploreDiscover";
 import { ExploreHero } from "@/components/explore/ExploreHero";
+import { useReadingLog } from "@/context/reading-log-context";
+import { filterCatalogBooksAgainstShelf } from "@/lib/book-identity";
 import { useCatalogSearch } from "@/hooks/use-catalog-search";
 
 interface SelectedBook {
@@ -19,6 +21,11 @@ interface SelectedBook {
 
 export function ExplorePage() {
   const catalog = useCatalogSearch();
+  const { books: shelfBooks } = useReadingLog();
+  const visibleBooks = filterCatalogBooksAgainstShelf(
+    catalog.books,
+    shelfBooks,
+  );
   const [selection, setSelection] = useState<SelectedBook | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
 
@@ -135,7 +142,7 @@ export function ExplorePage() {
 
           <div className="mt-10">
             <CatalogGrid
-              books={catalog.books}
+              books={visibleBooks}
               isLoading={catalog.status === "loading"}
               errorMessage={catalog.books.length === 0 ? catalog.error : null}
               query={catalog.activeQuery}
@@ -150,7 +157,7 @@ export function ExplorePage() {
             page={catalog.page}
             totalPages={catalog.totalPages}
             totalResults={catalog.totalResults}
-            loadedCount={catalog.books.length}
+            loadedCount={visibleBooks.length}
             hasMore={catalog.hasMore}
             isLoading={catalog.isLoadingMore}
             error={catalog.books.length > 0 ? catalog.loadMoreError : null}

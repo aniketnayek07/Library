@@ -89,6 +89,36 @@ describe("reading statistics", () => {
     });
   });
 
+  it("keeps page statistics honest when a page count is unavailable", () => {
+    const apiBooks = [
+      makeApiBook({
+        id: "known",
+        title: "Known Length",
+        totalPages: 200,
+        currentPage: 50,
+      }),
+      makeApiBook({
+        id: "unknown",
+        title: "Unknown Length",
+        totalPages: null,
+        currentPage: 25,
+      }),
+    ];
+    const books = toUiBooks(apiBooks);
+    const stats = getSeasonStats(books, toReadingLog(apiBooks));
+
+    expect(stats.pagesRead).toBe(75);
+    expect(stats.totalPages).toBe(200);
+    expect(stats.pagesRemaining).toBe(125);
+    expect(stats.booksFinished).toBe(0);
+    expect(stats.booksInProgress).toBe(2);
+    expect(getBookProgress(books[1], 25)).toEqual({
+      page: 25,
+      percentage: null,
+      pagesLeft: null,
+    });
+  });
+
   it("clamps progress display to the book range", () => {
     const book = toUiBooks([
       makeApiBook({ id: "range", title: "Range", totalPages: 100 }),

@@ -1,4 +1,7 @@
-import type { SharedBookMetadata } from "@foxglove/shared";
+import type {
+  SharedBookMetadata,
+  SharedBookProvenance,
+} from "@foxglove/shared";
 import type { ObjectId } from "mongodb";
 
 export interface BookDocument {
@@ -11,7 +14,13 @@ export interface BookDocument {
   blurb: string;
   catalogWorkKey: string | null;
   publishedYear: number | null;
-  totalPages: number;
+  totalPages: number | null;
+
+  // Internal metadata provenance. These fields are never included in public
+  // book projections.
+  editionKey: string | null;
+  pageCountSource: "openlibrary-edition" | null;
+  metadataFetchedAt: string | null;
 
   // Derived internal fields used for duplicate detection. They are never
   // included in public book projections.
@@ -30,44 +39,6 @@ export interface BookDocument {
   updatedAt: string;
   removedAt: string | null;
   removedBy: string | null;
-}
-
-export interface UserDocument {
-  _id: string;
-  email: string;
-  emailNormalized: string;
-  displayName: string;
-  passwordHash: string;
-  emailVerified: boolean;
-
-  role: "member" | "moderator" | "admin";
-  status: "active" | "suspended" | "deleted";
-
-  createdAt: string;
-  updatedAt: string;
-  lastSeenAt: string | null;
-  deletedAt: string | null;
-}
-
-export interface RotatedRefreshToken {
-  hash: string;
-  rotatedAt: Date;
-}
-
-export interface AuthSessionDocument {
-  _id: string;
-  userId: string;
-  tokenFamilyId: string;
-  refreshTokenHash: string;
-  previousRefreshTokenHashes: RotatedRefreshToken[];
-  createdAt: Date;
-  lastUsedAt: Date;
-  idleExpiresAt: Date;
-  absoluteExpiresAt: Date;
-  revokedAt: Date | null;
-  revokedReason: "logout" | "replay" | "expired" | "replaced" | null;
-  userAgentHash: string | null;
-  ipHash: string | null;
 }
 
 export interface ReadingProgressDocument {
@@ -98,6 +69,7 @@ export interface ContributionDocument {
   actorId: string;
 
   proposedBook: SharedBookMetadata;
+  provenance: SharedBookProvenance;
 
   note: string | null;
   reviewedBy: string | null;
@@ -114,7 +86,7 @@ export interface AuditLogDocument {
   actorId: string | null;
   actorType: "user" | "admin" | "system";
   action: string;
-  targetType: "book" | "user" | "contribution" | "progress" | "auth";
+  targetType: "book" | "user" | "contribution" | "progress";
   targetId: string;
   requestId: string;
   ipHash: string | null;
@@ -134,8 +106,6 @@ export interface SystemMetaDocument {
   updatedAt: string;
 }
 
-export type NewUserDocument = UserDocument;
-export type NewAuthSessionDocument = Omit<AuthSessionDocument, "_id">;
 export type NewReadingProgressDocument = Omit<
   ReadingProgressDocument,
   "_id"

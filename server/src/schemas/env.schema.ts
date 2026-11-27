@@ -69,12 +69,66 @@ export const envSchema = z
       .min(1_000)
       .max(30_000)
       .default(8_000),
+    OPEN_LIBRARY_SEARCH_BUDGET_MS: z.coerce
+      .number()
+      .int()
+      .min(1_000)
+      .max(30_000)
+      .default(18_000),
+    OPEN_LIBRARY_WORK_BUDGET_MS: z.coerce
+      .number()
+      .int()
+      .min(1_000)
+      .max(30_000)
+      .default(18_000),
+    OPEN_LIBRARY_AUTHOR_BUDGET_MS: z.coerce
+      .number()
+      .int()
+      .min(500)
+      .max(10_000)
+      .default(3_000),
+    OPEN_LIBRARY_MAX_RETRIES: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(3)
+      .default(2),
+    OPEN_LIBRARY_RETRY_BASE_MS: z.coerce
+      .number()
+      .int()
+      .min(50)
+      .max(2_000)
+      .default(250),
     CATALOG_CACHE_TTL_MS: z.coerce
       .number()
       .int()
       .min(1_000)
       .max(3_600_000)
       .default(300_000),
+    CATALOG_SEARCH_CACHE_TTL_MS: z.coerce
+      .number()
+      .int()
+      .min(1_000)
+      .max(3_600_000)
+      .default(600_000),
+    CATALOG_WORK_CACHE_TTL_MS: z.coerce
+      .number()
+      .int()
+      .min(1_000)
+      .max(86_400_000)
+      .default(86_400_000),
+    CATALOG_AUTHOR_CACHE_TTL_MS: z.coerce
+      .number()
+      .int()
+      .min(1_000)
+      .max(604_800_000)
+      .default(604_800_000),
+    CATALOG_STALE_TTL_MS: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(604_800_000)
+      .default(3_600_000),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== "production") return;

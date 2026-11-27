@@ -185,14 +185,18 @@ export function Hero() {
 
                 <span className="mt-3.5 flex items-center justify-between text-[0.7rem] text-ink-soft">
                   <span>
-                    Page {currentProgress.page} of {currentBook.pages}
+                    {currentBook.pages === null
+                      ? "Page count unavailable"
+                      : `Page ${currentProgress.page} of ${currentBook.pages}`}
                   </span>
                   <span className="font-medium text-forest">
-                    {currentProgress.percentage}%
+                    {currentProgress.percentage === null
+                      ? "—"
+                      : `${currentProgress.percentage}%`}
                   </span>
                 </span>
                 <ProgressBar
-                  value={currentProgress.percentage}
+                  value={currentProgress.percentage ?? 0}
                   className="mt-2 h-1 bg-forest/10"
                   barClassName="bg-gold"
                 />
@@ -201,7 +205,9 @@ export function Hero() {
                     ? `${stats.booksTotal} ${
                         stats.booksTotal === 1 ? "book" : "books"
                       }, one beautiful season.`
-                    : `${currentProgress.pagesLeft} pages left in this chapter.`}
+                    : currentProgress.pagesLeft === null
+                      ? "Waiting for a verified page count from Open Library."
+                      : `${currentProgress.pagesLeft} pages left in this chapter.`}
                 </span>
               </button>
 

@@ -8,6 +8,10 @@ export const DEFAULT_PORTS = [
   { port: 5173, service: "Frontend (Vite)" },
 ];
 
+const PROJECT_ROOT = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+);
 const PROBE_HOSTS = ["127.0.0.1", "::1"];
 const PROBE_TIMEOUT_MS = 700;
 
@@ -71,12 +75,55 @@ export function redactCommandLine(value) {
     .slice(0, 500);
 }
 
+const OWNED_DEV_COMMAND =
+  /(?:[\\/]vite[\\/]bin[\\/]vite\.js|[\\/]concurrently[\\/]|[\\/]tsx[\\/]dist[\\/](?:cli|preflight)|[\\/]typescript[\\/]bin[\\/]tsc\b[^\n]*--watch)/i;
+
+/**
+ * Only a process that belongs to this repository's own dev tooling is safe to
+ * stop automatically. Another project's Vite server on the same port is not.
+ */
+export function isOwnedDevProcess(processInfo, projectRoot = PROJECT_ROOT) {
+  const commandLine = String(processInfo?.commandLine ?? "");
+  if (!commandLine) return false;
+
+  const root = path.resolve(projectRoot).toLowerCase();
+  if (!commandLine.toLowerCase().includes(root)) return false;
+
+  return OWNED_DEV_COMMAND.test(commandLine);
+}
+
+function lookupWindowsPid(port) {
+  try {
+    const output = execFileSync("netstat", ["-ano"], {
+      encoding: "utf8",
+      timeout: 5_000,
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+
+    for (const line of output.split(/\r?\n/)) {
+      if (!line.includes(`:${port}`) || !/LISTENING/i.test(line)) continue;
+
+      const parts = line.trim().split(/\s+/);
+      const pid = Number.parseInt(parts[parts.length - 1] ?? "", 10);
+      if (Number.isInteger(pid) && pid > 0) return pid;
+    }
+  } catch {
+    // Fall through to the PowerShell connection lookup.
+  }
+
+  return null;
+}
+
 function lookupWindowsProcess(port) {
+  const pid = lookupWindowsPid(port);
+  if (!pid) return null;
+
   const script = [
-    `$connection = Get-NetTCPConnection -State Listen -LocalPort ${port} -ErrorAction SilentlyContinue | Select-Object -First 1`,
-    "if ($connection) {",
-    "  $process = Get-CimInstance Win32_Process -Filter \"ProcessId=$($connection.OwningProcess)\" -ErrorAction SilentlyContinue",
-    "  [pscustomobject]@{ pid = [int]$connection.OwningProcess; name = $process.Name; commandLine = $process.CommandLine } | ConvertTo-Json -Compress",
+    `$process = Get-CimInstance Win32_Process -Filter "ProcessId=${pid}" -ErrorAction SilentlyContinue`,
+    "if ($process) {",
+    "  $parent = Get-CimInstance Win32_Process -Filter \"ProcessId=$($process.ParentProcessId)\" -ErrorAction SilentlyContinue",
+    "  [pscustomobject]@{ pid = [int]$process.ProcessId; name = $process.Name; commandLine = $process.CommandLine; parentPid = [int]$process.ParentProcessId; parentName = $parent.Name; parentCommandLine = $parent.CommandLine } | ConvertTo-Json -Compress",
     "}",
   ].join("; ");
 
@@ -84,12 +131,17 @@ function lookupWindowsProcess(port) {
     const output = execFileSync(
       "powershell.exe",
       ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script],
-      { encoding: "utf8", timeout: 5_000, stdio: ["ignore", "pipe", "ignore"] },
+      {
+        encoding: "utf8",
+        timeout: 8_000,
+        windowsHide: true,
+        stdio: ["ignore", "pipe", "ignore"],
+      },
     ).trim();
 
-    return output ? JSON.parse(output) : null;
+    return output ? JSON.parse(output) : { pid, name: null, commandLine: null };
   } catch {
-    return null;
+    return { pid, name: null, commandLine: null };
   }
 }
 
@@ -135,6 +187,44 @@ function stopCommand(pid) {
     : `kill -TERM ${pid}`;
 }
 
+function forceStopProcess(pid) {
+  if (!pid) return;
+
+  if (process.platform === "win32") {
+    execFileSync("taskkill", ["/PID", String(pid), "/T", "/F"], {
+      stdio: "ignore",
+      timeout: 5_000,
+    });
+    return;
+  }
+
+  process.kill(pid, "SIGTERM");
+}
+
+function stopTargetFor(info) {
+  if (!info) return null;
+
+  if (
+    info.parentPid &&
+    isOwnedDevProcess({ commandLine: info.parentCommandLine })
+  ) {
+    return info.parentPid;
+  }
+
+  return info.pid;
+}
+
+async function waitForPortFree(port, timeoutMs = 4_000) {
+  const startedAt = Date.now();
+
+  while (Date.now() - startedAt < timeoutMs) {
+    if (!(await isPortOccupied(port))) return true;
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  }
+
+  return !(await isPortOccupied(port));
+}
+
 export async function findPortConflicts(ports = DEFAULT_PORTS) {
   const conflicts = [];
 
@@ -160,10 +250,45 @@ async function main() {
     return;
   }
 
+  const unresolved = [];
+
   for (const conflict of conflicts) {
     const info = conflict.processInfo;
+
+    if (info && isOwnedDevProcess(info)) {
+      const targetPid = stopTargetFor(info);
+      console.log(
+        `[dev-preflight] Port ${conflict.port} is held by a previous Foxglove Library session (PID ${targetPid}).`,
+      );
+
+      try {
+        forceStopProcess(targetPid);
+      } catch {
+        // Fall through to the manual instructions below.
+      }
+
+      if (await waitForPortFree(conflict.port)) {
+        console.log(
+          `[dev-preflight] Stopped the previous Foxglove Library process and freed port ${conflict.port}.`,
+        );
+        continue;
+      }
+    }
+
+    unresolved.push(conflict);
+  }
+
+  if (unresolved.length === 0) {
     console.log(
-      `[dev-preflight] Port ${conflict.port} (${conflict.service}) is already in use.`,
+      "[dev-preflight] Ports 4000 (API) and 5173 (Vite) are available.",
+    );
+    return;
+  }
+
+  for (const conflict of unresolved) {
+    const info = conflict.processInfo;
+    console.log(
+      `[dev-preflight] Port ${conflict.port} (${conflict.service}) is already in use by another process.`,
     );
 
     if (info) {

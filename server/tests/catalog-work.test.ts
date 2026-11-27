@@ -56,12 +56,52 @@ describe("GET /api/catalog/book/:key", () => {
       coverUrl: "https://covers.openlibrary.org/b/id/12345-M.jpg",
       subjects: ["Fantasy", "Magic", "Wizards", "Schools"],
       openLibraryUrl: "https://openlibrary.org/works/OL1W",
+      editionKey: null,
+      pageCount: null,
+      publisher: null,
+      publishedDate: null,
+      isbn10: null,
+      isbn13: null,
+      language: null,
     });
 
     expect(fake.getWork).toHaveBeenCalledWith("OL1W");
     expect(fake.getAuthor).toHaveBeenCalledTimes(2);
     expect(fake.getAuthor).toHaveBeenCalledWith("OL1A");
     expect(fake.getAuthor).toHaveBeenCalledWith("OL2A");
+  });
+
+  it("returns edition page count, publisher, and language when available", async () => {
+    fake.getWork.mockResolvedValue(SINGLE_AUTHOR_WORK);
+    fake.getAuthor.mockResolvedValue("J. K. Rowling");
+    fake.getEditions.mockResolvedValue([
+      {
+        key: "/books/OL123M",
+        title: SINGLE_AUTHOR_WORK.title,
+        number_of_pages: 223,
+        publishers: ["Bloomsbury"],
+        publish_date: "1997-06-26",
+        isbn_10: ["0747532699"],
+        isbn_13: ["9780747532699"],
+        languages: [{ key: "/languages/eng" }],
+        works: [{ key: "/works/OL1W" }],
+      },
+    ]);
+
+    const response = await request(context.app).get(
+      "/api/catalog/book/OL1W",
+    );
+
+    expect(response.status).toBe(200);
+    expect(catalogWorkResponseSchema.parse(response.body).data).toMatchObject({
+      editionKey: "/books/OL123M",
+      pageCount: 223,
+      publisher: "Bloomsbury",
+      publishedDate: "1997-06-26",
+      isbn10: "0747532699",
+      isbn13: "9780747532699",
+      language: "English",
+    });
   });
 
   it("handles missing descriptions, authors, covers, and subjects", async () => {
@@ -132,6 +172,84 @@ describe("GET /api/catalog/book/:key", () => {
 
     expect(fake.getWork).toHaveBeenCalledTimes(1);
     expect(fake.getAuthor).toHaveBeenCalledTimes(2);
+  });
+
+  it("caches edition lookups between work requests", async () => {
+    fake.getWork.mockResolvedValue(SINGLE_AUTHOR_WORK);
+    fake.getAuthor.mockResolvedValue("J. K. Rowling");
+    fake.getEditions.mockResolvedValue([
+      {
+        key: "/books/OL123M",
+        title: SINGLE_AUTHOR_WORK.title,
+        number_of_pages: 223,
+        works: [{ key: "/works/OL1W" }],
+      },
+    ]);
+
+    await request(context.app).get("/api/catalog/book/OL1W");
+    await request(context.app).get("/api/catalog/book/OL1W");
+
+    expect(fake.getWork).toHaveBeenCalledTimes(1);
+    expect(fake.getEditions).toHaveBeenCalledTimes(1);
+  });
+
+  it("prefers an edition with a verified page count", async () => {
+    fake.getWork.mockResolvedValue(SINGLE_AUTHOR_WORK);
+    fake.getAuthor.mockResolvedValue("J. K. Rowling");
+    fake.getEditions.mockResolvedValue([
+      {
+        key: "/books/OL122M",
+        title: SINGLE_AUTHOR_WORK.title,
+        publishers: ["Metadata Only"],
+        works: [{ key: "/works/OL1W" }],
+      },
+      {
+        key: "/books/OL123M",
+        title: SINGLE_AUTHOR_WORK.title,
+        number_of_pages: 223,
+        publishers: ["Page Count Press"],
+        works: [{ key: "/works/OL1W" }],
+      },
+    ]);
+
+    const response = await request(context.app).get(
+      "/api/catalog/book/OL1W",
+    );
+
+    const work = catalogWorkResponseSchema.parse(response.body).data;
+    expect(work.editionKey).toBe("/books/OL123M");
+    expect(work.pageCount).toBe(223);
+    expect(work.publisher).toBe("Page Count Press");
+  });
+
+  it("uses the search ISBN to resolve the edition shown for adding", async () => {
+    fake.getWork.mockResolvedValue(SINGLE_AUTHOR_WORK);
+    fake.getAuthor.mockResolvedValue("J. K. Rowling");
+    fake.getEditions.mockResolvedValue([
+      {
+        key: "/books/OL122M",
+        title: SINGLE_AUTHOR_WORK.title,
+        number_of_pages: 58,
+        isbn_13: ["9781492225218"],
+        works: [{ key: "/works/OL1W" }],
+      },
+      {
+        key: "/books/OL123M",
+        title: SINGLE_AUTHOR_WORK.title,
+        number_of_pages: 50,
+        isbn_13: ["9781546794509"],
+        works: [{ key: "/works/OL1W" }],
+      },
+    ]);
+
+    const response = await request(context.app)
+      .get("/api/catalog/book/OL1W")
+      .query({ isbn: "9781546794509" });
+
+    const work = catalogWorkResponseSchema.parse(response.body).data;
+    expect(work.editionKey).toBe("/books/OL123M");
+    expect(work.pageCount).toBe(50);
+    expect(work.isbn13).toBe("9781546794509");
   });
 
   it("accepts an encoded full work key", async () => {

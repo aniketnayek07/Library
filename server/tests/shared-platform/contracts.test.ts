@@ -1,19 +1,22 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  addBookRequestSchema,
   auditEventSchema,
-  authEmailSchema,
-  authPasswordSchema,
+  bookSchema,
   contributionSchema,
-  loginRequestSchema,
-  meProfileSchema,
-  registerRequestSchema,
   personalBookSchema,
   publicBookSchema,
+  publicBooksPageResponseSchema,
+  publicCataloguePaginationSchema,
+  publicCatalogueQuerySchema,
+  publicCatalogueStatsResponseSchema,
+  publicCatalogueStatsSchema,
   readingProgressSchema,
   sharedBookMetadataSchema,
+  sharedBookMetadataWithProvenanceSchema,
+  sharedBookProvenanceSchema,
   sharedDatabaseSetupStatusSchema,
-  userProfileSchema,
   userVideoProgressSchema,
 } from "@foxglove/shared";
 
@@ -56,17 +59,116 @@ describe("shared-platform public contracts", () => {
   });
 
   it("rejects invalid page counts and work keys", () => {
-    expect(
-      sharedBookMetadataSchema.safeParse({
-        ...METADATA,
-        totalPages: 0,
-      }).success,
-    ).toBe(false);
+    for (const totalPages of [0, -1, 12.5, "200"]) {
+      expect(
+        sharedBookMetadataSchema.safeParse({
+          ...METADATA,
+          totalPages,
+        }).success,
+      ).toBe(false);
+    }
 
     expect(
       sharedBookMetadataSchema.safeParse({
         ...METADATA,
         catalogWorkKey: "OL1W",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("accepts known and unknown shared page counts", () => {
+    expect(sharedBookMetadataSchema.safeParse(METADATA).success).toBe(
+      true,
+    );
+    expect(
+      sharedBookMetadataSchema.safeParse({
+        ...METADATA,
+        totalPages: null,
+      }).success,
+    ).toBe(true);
+    expect(
+      publicBookSchema.safeParse({
+        ...PUBLIC_BOOK,
+        totalPages: null,
+      }).success,
+    ).toBe(true);
+  });
+
+  it("validates edition metadata provenance and contradictions", () => {
+    const valid = {
+      ...METADATA,
+      editionKey: "/books/OL1708777M",
+      pageCountSource: "openlibrary-edition",
+      metadataFetchedAt: TIMESTAMP,
+    };
+
+    expect(
+      sharedBookMetadataWithProvenanceSchema.safeParse(valid).success,
+    ).toBe(true);
+    expect(
+      sharedBookMetadataWithProvenanceSchema.safeParse({
+        ...METADATA,
+        totalPages: null,
+        editionKey: "/books/OL1708777M",
+        pageCountSource: null,
+        metadataFetchedAt: TIMESTAMP,
+      }).success,
+    ).toBe(true);
+
+    expect(
+      sharedBookProvenanceSchema.safeParse({
+        editionKey: "/books/OL1W",
+        pageCountSource: "openlibrary-edition",
+        metadataFetchedAt: TIMESTAMP,
+      }).success,
+    ).toBe(false);
+    expect(
+      sharedBookProvenanceSchema.safeParse({
+        editionKey: "/books/OL1M",
+        pageCountSource: "manual",
+        metadataFetchedAt: TIMESTAMP,
+      }).success,
+    ).toBe(false);
+    expect(
+      sharedBookProvenanceSchema.safeParse({
+        editionKey: "/books/OL1M",
+        pageCountSource: "openlibrary-edition",
+        metadataFetchedAt: "not-a-timestamp",
+      }).success,
+    ).toBe(false);
+    expect(
+      sharedBookMetadataWithProvenanceSchema.safeParse({
+        ...valid,
+        totalPages: null,
+      }).success,
+    ).toBe(false);
+    expect(
+      sharedBookMetadataWithProvenanceSchema.safeParse({
+        ...valid,
+        editionKey: null,
+      }).success,
+    ).toBe(false);
+    expect(
+      sharedBookMetadataWithProvenanceSchema.safeParse({
+        ...valid,
+        metadataFetchedAt: null,
+      }).success,
+    ).toBe(false);
+    expect(
+      sharedBookMetadataWithProvenanceSchema.safeParse({
+        ...valid,
+        unexpected: true,
+      }).success,
+    ).toBe(false);
+  });
+
+  it("keeps provenance internal to public book DTOs", () => {
+    expect(
+      publicBookSchema.safeParse({
+        ...PUBLIC_BOOK,
+        editionKey: "/books/OL1M",
+        pageCountSource: "openlibrary-edition",
+        metadataFetchedAt: TIMESTAMP,
       }).success,
     ).toBe(false);
   });
@@ -119,73 +221,6 @@ describe("shared-platform public contracts", () => {
     ).toBe(false);
   });
 
-  it("validates user profiles without private auth or email fields", () => {
-    const profile = {
-      id: "usr_test_member",
-      displayName: "Test Member",
-      role: "member",
-      status: "active",
-      createdAt: TIMESTAMP,
-      updatedAt: TIMESTAMP,
-      lastSeenAt: null,
-    };
-
-    expect(userProfileSchema.safeParse(profile).success).toBe(true);
-    expect(
-      userProfileSchema.safeParse({
-        ...profile,
-        email: "private@example.com",
-      }).success,
-    ).toBe(false);
-  });
-
-  it("normalizes registration input and rejects role escalation", () => {
-    const parsed = registerRequestSchema.parse({
-      email: "Reader@Example.com",
-      displayName: "  Test Reader  ",
-      password: "correct horse battery staple",
-    });
-
-    expect(parsed.email).toBe("reader@example.com");
-    expect(parsed.displayName).toBe("Test Reader");
-    expect(authEmailSchema.safeParse("not-an-email").success).toBe(false);
-    expect(authPasswordSchema.safeParse("short").success).toBe(false);
-    expect(
-      registerRequestSchema.safeParse({
-        ...parsed,
-        role: "admin",
-      }).success,
-    ).toBe(false);
-    expect(
-      loginRequestSchema.safeParse({
-        email: "Reader@Example.com",
-        password: "password",
-      }).success,
-    ).toBe(true);
-  });
-
-  it("validates the signed-in member profile including moderator roles", () => {
-    const profile = {
-      id: "usr_test_member",
-      displayName: "Test Member",
-      email: "member@example.com",
-      emailVerified: false,
-      role: "moderator",
-      status: "active",
-      createdAt: TIMESTAMP,
-      updatedAt: TIMESTAMP,
-      lastSeenAt: TIMESTAMP,
-    };
-
-    expect(meProfileSchema.safeParse(profile).success).toBe(true);
-    expect(
-      meProfileSchema.safeParse({
-        ...profile,
-        role: "owner",
-      }).success,
-    ).toBe(false);
-  });
-
   it("validates per-user video progress", () => {
     expect(
       userVideoProgressSchema.safeParse({
@@ -204,6 +239,176 @@ describe("shared-platform public contracts", () => {
         updatedAt: TIMESTAMP,
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("shared-platform public catalogue contracts", () => {
+  it("applies catalogue query defaults and validates filters", () => {
+    expect(publicCatalogueQuerySchema.parse({})).toEqual({
+      category: "all",
+      page: 1,
+      limit: 12,
+      sort: "recent",
+    });
+
+    expect(
+      publicCatalogueQuerySchema.parse({
+        q: "  Dune  ",
+        category: "fiction",
+        page: "2",
+        limit: "48",
+        sort: "title",
+      }),
+    ).toMatchObject({
+      q: "Dune",
+      category: "fiction",
+      page: 2,
+      limit: 48,
+      sort: "title",
+    });
+
+    for (const invalid of [
+      { page: 0 },
+      { page: 1.5 },
+      { limit: 0 },
+      { limit: 49 },
+      { category: "poetry" },
+      { sort: "published" },
+    ]) {
+      expect(
+        publicCatalogueQuerySchema.safeParse(invalid).success,
+      ).toBe(false);
+    }
+
+    expect(
+      publicCatalogueQuerySchema.safeParse({ q: " " }).success,
+    ).toBe(true);
+  });
+
+  it("validates zero and populated pagination without extrapolation", () => {
+    expect(
+      publicCataloguePaginationSchema.safeParse({
+        page: 1,
+        pageSize: 12,
+        totalResults: 0,
+        totalPages: 0,
+      }).success,
+    ).toBe(true);
+    expect(
+      publicCataloguePaginationSchema.safeParse({
+        page: 1,
+        pageSize: 12,
+        totalResults: 25,
+        totalPages: 3,
+      }).success,
+    ).toBe(true);
+    expect(
+      publicCataloguePaginationSchema.safeParse({
+        page: 1,
+        pageSize: 12,
+        totalResults: 25,
+        totalPages: 2,
+      }).success,
+    ).toBe(false);
+    expect(
+      publicCataloguePaginationSchema.safeParse({
+        page: 1,
+        pageSize: 12,
+        totalResults: -1,
+        totalPages: 0,
+      }).success,
+    ).toBe(false);
+  });
+
+  it("validates empty and populated public page responses", () => {
+    expect(
+      publicBooksPageResponseSchema.safeParse({
+        data: [],
+        pagination: {
+          page: 1,
+          pageSize: 12,
+          totalResults: 0,
+          totalPages: 0,
+        },
+      }).success,
+    ).toBe(true);
+    expect(
+      publicBooksPageResponseSchema.safeParse({
+        data: [PUBLIC_BOOK],
+        pagination: {
+          page: 1,
+          pageSize: 12,
+          totalResults: 1,
+          totalPages: 1,
+        },
+      }).success,
+    ).toBe(true);
+    expect(
+      publicBooksPageResponseSchema.safeParse({
+        data: [PUBLIC_BOOK, PUBLIC_BOOK],
+        pagination: {
+          page: 1,
+          pageSize: 1,
+          totalResults: 2,
+          totalPages: 2,
+        },
+      }).success,
+    ).toBe(false);
+  });
+
+  it("validates public statistics and rejects private fields", () => {
+    expect(
+      publicCatalogueStatsSchema.safeParse({
+        totalBooks: 0,
+        fictionBooks: 0,
+        nonfictionBooks: 0,
+      }).success,
+    ).toBe(true);
+    expect(
+      publicCatalogueStatsSchema.safeParse({
+        totalBooks: 5,
+        fictionBooks: 3,
+        nonfictionBooks: 2,
+      }).success,
+    ).toBe(true);
+    expect(
+      publicCatalogueStatsSchema.safeParse({
+        totalBooks: 1,
+        fictionBooks: 1,
+        nonfictionBooks: 0,
+        users: 10,
+      }).success,
+    ).toBe(false);
+    expect(
+      publicCatalogueStatsSchema.safeParse({
+        totalBooks: -1,
+        fictionBooks: 0,
+        nonfictionBooks: 0,
+      }).success,
+    ).toBe(false);
+    expect(
+      publicCatalogueStatsSchema.safeParse({
+        totalBooks: 2.5,
+        fictionBooks: 1,
+        nonfictionBooks: 1.5,
+      }).success,
+    ).toBe(false);
+    expect(
+      publicCatalogueStatsSchema.safeParse({
+        totalBooks: 3,
+        fictionBooks: 1,
+        nonfictionBooks: 1,
+      }).success,
+    ).toBe(false);
+    expect(
+      publicCatalogueStatsResponseSchema.safeParse({
+        data: {
+          totalBooks: 0,
+          fictionBooks: 0,
+          nonfictionBooks: 0,
+        },
+      }).success,
+    ).toBe(true);
   });
 });
 
@@ -228,7 +433,19 @@ describe("shared-platform contribution and audit contracts", () => {
     expect(
       contributionSchema.safeParse({
         ...contribution,
+        proposedBook: { ...METADATA, totalPages: null },
+      }).success,
+    ).toBe(true);
+    expect(
+      contributionSchema.safeParse({
+        ...contribution,
         status: "published",
+      }).success,
+    ).toBe(false);
+    expect(
+      contributionSchema.safeParse({
+        ...contribution,
+        unexpected: true,
       }).success,
     ).toBe(false);
   });
@@ -259,6 +476,52 @@ describe("shared-platform contribution and audit contracts", () => {
     ).toBe(false);
   });
 
+  it("allows legacy books without a verified page count", () => {
+    const legacyBook = {
+      id: "legacy-book",
+      title: "Legacy Book",
+      author: "L. Writer",
+      category: "fiction",
+      cover: "/covers/placeholder.svg",
+      coverTint: "#e8e2d6",
+      blurb: "A legacy book.",
+      catalogWorkKey: null,
+      publishedYear: null,
+      totalPages: 200,
+      currentPage: 0,
+      isRead: false,
+      finishedOn: null,
+      createdAt: TIMESTAMP,
+      updatedAt: TIMESTAMP,
+    };
+
+    expect(bookSchema.safeParse(legacyBook).success).toBe(true);
+    expect(
+      bookSchema.safeParse({ ...legacyBook, totalPages: null }).success,
+    ).toBe(true);
+    expect(
+      bookSchema.safeParse({
+        ...legacyBook,
+        totalPages: null,
+        isRead: true,
+        finishedOn: "2026-11-27",
+      }).success,
+    ).toBe(false);
+    expect(
+      addBookRequestSchema.safeParse({
+        workKey: "/works/OL1W",
+        category: "Fiction",
+      }).success,
+    ).toBe(true);
+    expect(
+      addBookRequestSchema.safeParse({
+        workKey: "/works/OL1W",
+        category: "Fiction",
+        totalPages: null,
+      }).success,
+    ).toBe(false);
+  });
+
   it("validates the database setup status contract", () => {
     const status = {
       databaseName: "foxglove_shared_library",
@@ -268,12 +531,10 @@ describe("shared-platform contribution and audit contracts", () => {
       collections: ["books", "users"],
       counts: {
         books: 0,
-        users: 0,
         readingProgress: 0,
         videoProgress: 0,
         contributions: 0,
         auditLog: 0,
-        authSessions: 0,
         systemMeta: 1,
       },
     };

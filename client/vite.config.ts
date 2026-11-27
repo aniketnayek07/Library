@@ -5,8 +5,6 @@ import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
-  const sharedPlatform =
-    env.VITE_SHARED_PLATFORM?.trim().toLowerCase() === "true";
 
   return {
     plugins: [react(), tailwindcss()],
@@ -20,9 +18,7 @@ export default defineConfig(({ mode }) => {
       strictPort: true,
       proxy: {
         "/api": {
-          target: sharedPlatform
-            ? env.VITE_SHARED_API_PROXY_TARGET ?? "http://localhost:4001"
-            : env.VITE_API_PROXY_TARGET ?? "http://localhost:4000",
+          target: env.VITE_API_PROXY_TARGET ?? "http://localhost:4000",
           changeOrigin: true,
         },
       },

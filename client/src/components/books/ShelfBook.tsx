@@ -73,14 +73,15 @@ function spineInk(tint: string) {
 
 function getBookShape(book: Book, index: number): BookShape {
   const hash = hashString(`${book.id}|${book.title}|${book.author}`);
+  const pageCount = book.pages ?? 0;
   const thickness =
     1.65 +
     (hash % 11) / 10 +
-    (book.pages > 400 ? 0.24 : 0) +
-    (book.pages > 520 ? 0.14 : 0);
+    (pageCount > 400 ? 0.24 : 0) +
+    (pageCount > 520 ? 0.14 : 0);
   const height =
     8.2 +
-    Math.min(1.35, Math.max(0, (book.pages - 120) / 320)) +
+    Math.min(1.35, Math.max(0, (pageCount - 120) / 320)) +
     (hash % 19) / 10;
   const depth = 8.25 + (hash % 12) / 10;
   const leanSeed = index % 8;

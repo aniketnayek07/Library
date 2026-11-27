@@ -61,7 +61,9 @@ export function ReadingLogProvider({ children }: { children: ReactNode }) {
   const currentBook = useMemo<Book | null>(() => {
     const inProgress = apiBooks.find(
       (book) =>
-        book.currentPage > 0 && book.currentPage < book.totalPages,
+        book.totalPages !== null &&
+        book.currentPage > 0 &&
+        book.currentPage < book.totalPages,
     );
     const notStarted = apiBooks.find((book) => book.currentPage === 0);
     const chosen =
@@ -87,6 +89,14 @@ export function ReadingLogProvider({ children }: { children: ReactNode }) {
         return {
           ok: false,
           message: "That book is no longer on your shelf.",
+        };
+      }
+
+      if (book.totalPages === null) {
+        return {
+          ok: false,
+          message:
+            "This book has no verified page count, so reading progress cannot be recorded for it.",
         };
       }
 

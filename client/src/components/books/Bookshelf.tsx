@@ -134,7 +134,11 @@ function BookshelfCompartment({
   const rowSize = useShelfRowSize();
   const rows = chunkBooks(books, rowSize);
 
-  const totalPages = books.reduce((total, book) => total + book.pages, 0);
+  const totalPages = books.reduce(
+    (total, book) => total + (book.pages ?? 0),
+    0,
+  );
+  const hasUnknownPages = books.some((book) => book.pages === null);
 
   useEffect(() => {
     return () => {
@@ -212,6 +216,9 @@ function BookshelfCompartment({
           </span>
           <span aria-hidden="true">·</span>
           <span>{totalPages.toLocaleString("en-GB")} pages</span>
+          {hasUnknownPages ? (
+            <span className="text-cream/50">some counts pending</span>
+          ) : null}
         </div>
       </div>
 

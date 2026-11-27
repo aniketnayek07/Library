@@ -104,7 +104,9 @@ export function BookCard({ book, highlighted = false }: BookCardProps) {
           <span>
             {isFinished
               ? `Finished ${finishedDate ?? ""}`
-              : `${book.pages} pages`}
+              : book.pages === null
+                ? "Page count unavailable"
+                : `${book.pages} pages`}
           </span>
         </div>
 
@@ -119,21 +121,32 @@ export function BookCard({ book, highlighted = false }: BookCardProps) {
         <div className="mt-5">
           <div className="flex items-center justify-between gap-3 text-xs text-ink-soft">
             <span>
-              {isFinished
-                ? `All ${book.pages} pages read`
-                : page === 0
-                  ? "Ready to begin"
-                  : `Page ${page} of ${book.pages}`}
+              {book.pages === null
+                ? "Progress unavailable"
+                : isFinished
+                  ? `All ${book.pages} pages read`
+                  : page === 0
+                    ? "Ready to begin"
+                    : `Page ${page} of ${book.pages}`}
             </span>
             <span className="font-medium text-forest">
-              {progress.percentage}%
+              {progress.percentage === null
+                ? "—"
+                : `${progress.percentage}%`}
             </span>
           </div>
-          <ProgressBar
-            value={progress.percentage}
-            className="mt-2.5"
-            barClassName={isFinished ? "bg-gold" : "bg-forest"}
-          />
+          {progress.percentage === null ? (
+            <p className="mt-2.5 text-[0.7rem] leading-relaxed text-ink-soft">
+              Open Library has not provided a verified page count for this
+              edition yet.
+            </p>
+          ) : (
+            <ProgressBar
+              value={progress.percentage}
+              className="mt-2.5"
+              barClassName={isFinished ? "bg-gold" : "bg-forest"}
+            />
+          )}
         </div>
 
         <button

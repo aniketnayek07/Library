@@ -4,6 +4,7 @@ import type { CatalogBook, CatalogSearchData } from "@foxglove/shared";
 
 import { useCatalogSearch } from "@/hooks/use-catalog-search";
 import { searchCatalog } from "@/lib/api";
+import { clearCatalogSearchCache } from "@/lib/catalog-search-cache";
 
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
@@ -46,6 +47,7 @@ function searchData(
 
 beforeEach(() => {
   mockedSearchCatalog.mockReset();
+  clearCatalogSearchCache();
 });
 
 describe("useCatalogSearch", () => {
@@ -72,6 +74,24 @@ describe("useCatalogSearch", () => {
     expect(result.current.books.map((book) => book.title)).toEqual([
       "First Book",
       "Second Book",
+    ]);
+  });
+
+  it("reuses cached results when the hook is remounted", async () => {
+    mockedSearchCatalog.mockResolvedValue(
+      searchData([catalogBook(1, "Cached Book")]),
+    );
+
+    const first = renderHook(() => useCatalogSearch());
+    await waitFor(() => expect(first.result.current.status).toBe("success"));
+    first.unmount();
+
+    const second = renderHook(() => useCatalogSearch());
+    await waitFor(() => expect(second.result.current.status).toBe("success"));
+
+    expect(mockedSearchCatalog).toHaveBeenCalledTimes(1);
+    expect(second.result.current.books.map((book) => book.title)).toEqual([
+      "Cached Book",
     ]);
   });
 
@@ -230,6 +250,22 @@ describe("useCatalogSearch", () => {
     });
   });
 
+  it("aborts an in-flight search when the hook unmounts", async () => {
+    let requestSignal: AbortSignal | undefined;
+
+    mockedSearchCatalog.mockImplementation(({ signal }) => {
+      requestSignal = signal;
+      return new Promise<CatalogSearchData>(() => undefined);
+    });
+
+    const { unmount } = renderHook(() => useCatalogSearch());
+
+    await waitFor(() => expect(requestSignal).toBeDefined());
+    unmount();
+
+    expect(requestSignal?.aborted).toBe(true);
+  });
+
   it("ignores an older response that resolves after a newer search", async () => {
     const first = catalogBook(1, "Old Result");
     const second = catalogBook(2, "New Result");
@@ -313,6 +349,34 @@ describe("useCatalogSearch", () => {
       ]);
       expect(result.current.totalResults).toBe(1);
     });
+  });
+
+  it("keeps previous results when a new search fails", async () => {
+    mockedSearchCatalog.mockResolvedValueOnce(
+      searchData([catalogBook(1, "Still Here")]),
+    );
+
+    const { result } = renderHook(() => useCatalogSearch());
+    await waitFor(() => expect(result.current.status).toBe("success"));
+
+    mockedSearchCatalog.mockRejectedValueOnce(
+      new Error("The catalogue is temporarily down."),
+    );
+    act(() => result.current.setInputQuery("unreachable query"));
+
+    await waitFor(
+      () => {
+        expect(mockedSearchCatalog).toHaveBeenCalledWith(
+          expect.objectContaining({ query: "unreachable query", page: 1 }),
+        );
+        expect(result.current.status).toBe("error");
+      },
+      { timeout: 2_000 },
+    );
+
+    expect(result.current.books.map((book) => book.title)).toEqual([
+      "Still Here",
+    ]);
   });
 
   it("surfaces initial failures and retries successfully", async () => {

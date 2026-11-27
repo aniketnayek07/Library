@@ -7,11 +7,15 @@ export interface Book {
   title: string;
   author: string;
   category: Category;
-  pages: number;
+  pages: number | null;
   published: string;
   cover: string;
   coverTint: string;
   blurb: string;
+  catalogWorkKey?: string | null;
+  isbn10?: string | null;
+  isbn13?: string | null;
+  editionKey?: string | null;
 }
 
 export interface BookProgress {

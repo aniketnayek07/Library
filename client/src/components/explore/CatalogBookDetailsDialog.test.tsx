@@ -68,6 +68,13 @@ const WORK_A: CatalogWork = {
   coverUrl: null,
   subjects: ["Science fiction", "Gender", "Anthropology"],
   openLibraryUrl: "https://openlibrary.org/works/OL700W",
+  editionKey: "/books/OL123M",
+  pageCount: 223,
+  publisher: "Ace Books",
+  publishedDate: "1969-03-01",
+  isbn10: "0441478123",
+  isbn13: "9780441478125",
+  language: "English",
 };
 
 const BOOK_B: CatalogBook = {
@@ -168,11 +175,15 @@ describe("CatalogBookDetailsDialog", () => {
     expect(
       within(dialog).getByText("A landmark work of science fiction."),
     ).toBeInTheDocument();
-    expect(within(dialog).getByText("1969")).toBeInTheDocument();
+    expect(within(dialog).getByText("1969-03-01")).toBeInTheDocument();
     expect(within(dialog).getByText("9780441478125")).toBeInTheDocument();
+    expect(within(dialog).getByText("Ace Books")).toBeInTheDocument();
+    expect(within(dialog).getByText("223")).toBeInTheDocument();
+    expect(within(dialog).getByText("English")).toBeInTheDocument();
+    expect(within(dialog).getByText("/books/OL123M")).toBeInTheDocument();
     expect(within(dialog).getByText("Science fiction")).toBeInTheDocument();
     expect(within(dialog).getByText("Gender")).toBeInTheDocument();
-    expect(within(dialog).getAllByText("Not available")).toHaveLength(3);
+    expect(within(dialog).queryAllByText("Not available")).toHaveLength(0);
     expect(
       within(dialog).getByRole("link", {
         name: /view the work on open library/i,
@@ -192,6 +203,13 @@ describe("CatalogBookDetailsDialog", () => {
       coverId: null,
       coverUrl: null,
       subjects: [],
+      editionKey: null,
+      pageCount: null,
+      publisher: null,
+      publishedDate: null,
+      isbn10: null,
+      isbn13: null,
+      language: null,
     });
 
     render(
@@ -218,7 +236,7 @@ describe("CatalogBookDetailsDialog", () => {
         "No subject information is available for this work.",
       ),
     ).toBeInTheDocument();
-    expect(within(dialog).getAllByText("Not available")).toHaveLength(4);
+    expect(within(dialog).getAllByText("Not available")).toHaveLength(6);
   });
 
   it("distinguishes a connectivity error and retries successfully", async () => {
@@ -306,7 +324,7 @@ describe("CatalogBookDetailsDialog", () => {
     });
   });
 
-  it("validates the shelf category and page count before submitting", async () => {
+  it("validates the shelf category before submitting", async () => {
     const user = userEvent.setup();
     render(<Harness book={BOOK_A} />);
 
@@ -318,14 +336,6 @@ describe("CatalogBookDetailsDialog", () => {
 
     expect(
       screen.getByText("Choose Fiction or Nonfiction."),
-    ).toBeInTheDocument();
-    expect(mockedAddBookToShelf).not.toHaveBeenCalled();
-
-    await user.click(screen.getByRole("radio", { name: "Fiction" }));
-    await user.click(screen.getByRole("button", { name: /confirm add/i }));
-
-    expect(
-      screen.getByText("Page count must be at least 1."),
     ).toBeInTheDocument();
     expect(mockedAddBookToShelf).not.toHaveBeenCalled();
   });
@@ -342,7 +352,6 @@ describe("CatalogBookDetailsDialog", () => {
       screen.getByRole("button", { name: /^add to my shelf$/i }),
     );
     await user.click(screen.getByRole("radio", { name: "Fiction" }));
-    await user.type(screen.getByLabelText("Page count"), "223");
     await user.click(screen.getByRole("button", { name: /confirm add/i }));
 
     expect(
@@ -351,7 +360,8 @@ describe("CatalogBookDetailsDialog", () => {
     expect(mockedAddBookToShelf).toHaveBeenCalledWith({
       workKey: BOOK_A.workKey,
       category: "Fiction",
-      totalPages: 223,
+      isbn: BOOK_A.isbn,
+      editionKey: WORK_A.editionKey,
     });
     expect(mockRefreshBooks).toHaveBeenCalledTimes(1);
     expect(mockMarkRecentlyAdded).toHaveBeenCalledWith(ADDED_BOOK.id);
@@ -377,7 +387,6 @@ describe("CatalogBookDetailsDialog", () => {
       screen.getByRole("button", { name: /^add to my shelf$/i }),
     );
     await user.click(screen.getByRole("radio", { name: "Fiction" }));
-    await user.type(screen.getByLabelText("Page count"), "223");
 
     const confirm = screen.getByRole("button", { name: /confirm add/i });
     await user.click(confirm);
@@ -406,7 +415,6 @@ describe("CatalogBookDetailsDialog", () => {
       screen.getByRole("button", { name: /^add to my shelf$/i }),
     );
     await user.click(screen.getByRole("radio", { name: "Fiction" }));
-    await user.type(screen.getByLabelText("Page count"), "223");
     await user.click(screen.getByRole("button", { name: /confirm add/i }));
 
     expect(
@@ -432,7 +440,6 @@ describe("CatalogBookDetailsDialog", () => {
       screen.getByRole("button", { name: /^add to my shelf$/i }),
     );
     await user.click(screen.getByRole("radio", { name: "Fiction" }));
-    await user.type(screen.getByLabelText("Page count"), "223");
     await user.click(screen.getByRole("button", { name: /confirm add/i }));
 
     expect(
@@ -458,7 +465,6 @@ describe("CatalogBookDetailsDialog", () => {
       screen.getByRole("button", { name: /^add to my shelf$/i }),
     );
     await user.click(screen.getByRole("radio", { name: "Fiction" }));
-    await user.type(screen.getByLabelText("Page count"), "223");
     await user.click(screen.getByRole("button", { name: /confirm add/i }));
 
     expect(
@@ -483,7 +489,6 @@ describe("CatalogBookDetailsDialog", () => {
       screen.getByRole("button", { name: /^add to my shelf$/i }),
     );
     await user.click(screen.getByRole("radio", { name: "Fiction" }));
-    await user.type(screen.getByLabelText("Page count"), "223");
     await user.click(screen.getByRole("button", { name: /confirm add/i }));
 
     expect(

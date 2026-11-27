@@ -10,7 +10,14 @@ export interface BookDocument {
   blurb: string;
   catalogWorkKey: string | null;
   publishedYear: number | null;
-  totalPages: number;
+  publishedDate?: string | null;
+  publisher?: string | null;
+  isbn10?: string | null;
+  isbn13?: string | null;
+  editionKey?: string | null;
+  language?: string | null;
+  subjects?: string[];
+  totalPages: number | null;
   currentPage: number;
   isRead: boolean;
   finishedOn: string | null;

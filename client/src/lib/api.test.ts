@@ -270,7 +270,8 @@ describe("books API client", () => {
       addBookToShelf({
         workKey: "/works/OL700W",
         category: "Fiction",
-        totalPages: 223,
+        isbn: "9780441478125",
+        editionKey: "/books/OL700M",
       }),
     ).resolves.toEqual(added);
     expect(post).toHaveBeenCalledWith(
@@ -278,7 +279,8 @@ describe("books API client", () => {
       {
         workKey: "/works/OL700W",
         category: "Fiction",
-        totalPages: 223,
+        isbn: "9780441478125",
+        editionKey: "/books/OL700M",
       },
       { timeout: 35_000 },
     );
@@ -301,7 +303,6 @@ describe("books API client", () => {
       addBookToShelf({
         workKey: "/works/OL700W",
         category: "Fiction",
-        totalPages: 223,
       }),
     ).rejects.toMatchObject({
       code: "BOOK_ALREADY_EXISTS",
@@ -320,15 +321,25 @@ describe("books API client", () => {
       coverUrl: null,
       subjects: ["Fiction"],
       openLibraryUrl: "https://openlibrary.org/works/OL123W",
+      editionKey: null,
+      pageCount: null,
+      publisher: null,
+      publishedDate: null,
+      isbn10: null,
+      isbn13: null,
+      language: null,
     };
     const get = vi
       .spyOn(apiClient, "get")
       .mockResolvedValue({ data: { data: work } } as never);
 
-    await expect(getCatalogWork("/works/OL123W")).resolves.toEqual(work);
+    await expect(
+      getCatalogWork("/works/OL123W", undefined, "9780747532699"),
+    ).resolves.toEqual(work);
     expect(get).toHaveBeenCalledWith(
       "/catalog/book/%2Fworks%2FOL123W",
       {
+        params: { isbn: "9780747532699" },
         signal: undefined,
         timeout: 35_000,
       },

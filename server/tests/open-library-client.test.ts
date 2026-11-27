@@ -9,6 +9,8 @@ function setup() {
   const get = vi.fn();
   const client = createOpenLibraryClient({
     httpClient: { get } as unknown as OpenLibraryHttpClient,
+    maxRetries: 0,
+    sleep: async () => undefined,
   });
 
   return { get, client };
@@ -40,15 +42,19 @@ describe("Open Library HTTP client", () => {
 
     expect(result.numFound).toBe(1);
     expect(result.docs).toHaveLength(1);
-    expect(get).toHaveBeenCalledWith("/search.json", {
-      params: {
-        q: "harry potter",
-        offset: 5,
-        limit: 5,
-        fields:
-          "key,title,author_name,author_key,cover_i,first_publish_year,isbn,subject",
-      },
-    });
+    expect(get).toHaveBeenCalledWith(
+      "/search.json",
+      expect.objectContaining({
+        params: {
+          q: "harry potter",
+          offset: 5,
+          limit: 5,
+          fields:
+            "key,title,author_name,author_key,cover_i,first_publish_year,isbn,edition_key,subject",
+        },
+        timeout: 7000,
+      }),
+    );
   });
 
   it("validates and returns work details", async () => {
@@ -65,7 +71,10 @@ describe("Open Library HTTP client", () => {
     const work = await client.getWork("OL1W");
 
     expect(work.title).toBe("A Work");
-    expect(get).toHaveBeenCalledWith("/works/OL1W.json");
+    expect(get).toHaveBeenCalledWith(
+      "/works/OL1W.json",
+      expect.objectContaining({ timeout: 7000 }),
+    );
   });
 
   it("returns null for a missing author", async () => {
@@ -74,7 +83,10 @@ describe("Open Library HTTP client", () => {
     get.mockRejectedValue({ response: { status: 404 } });
 
     await expect(client.getAuthor("OL404A")).resolves.toBeNull();
-    expect(get).toHaveBeenCalledWith("/authors/OL404A.json");
+    expect(get).toHaveBeenCalledWith(
+      "/authors/OL404A.json",
+      expect.objectContaining({ timeout: 3000 }),
+    );
   });
 
   it("resolves an author name", async () => {
@@ -197,6 +209,145 @@ describe("Open Library HTTP client", () => {
     await expect(client.getAuthor("OL1A")).rejects.toMatchObject({
       statusCode: 502,
       code: "CATALOG_INVALID_RESPONSE",
+    });
+  });
+
+  it("retries a transient upstream failure", async () => {
+    const get = vi
+      .fn()
+      .mockRejectedValueOnce({ response: { status: 503 } })
+      .mockResolvedValueOnce({
+        data: { numFound: 0, docs: [] },
+      });
+    const sleep = vi.fn(async () => undefined);
+    const client = createOpenLibraryClient({
+      httpClient: { get } as unknown as OpenLibraryHttpClient,
+      maxRetries: 1,
+      sleep,
+      random: () => 0.5,
+    });
+
+    await expect(
+      client.search({ query: "harry", page: 1, pageSize: 10 }),
+    ).resolves.toMatchObject({ numFound: 0 });
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(sleep).toHaveBeenCalledTimes(1);
+  });
+
+  it("honours Retry-After for a 429 response", async () => {
+    const get = vi
+      .fn()
+      .mockRejectedValueOnce({
+        response: {
+          status: 429,
+          headers: { "retry-after": "1" },
+        },
+      })
+      .mockResolvedValueOnce({
+        data: { numFound: 0, docs: [] },
+      });
+    const sleep = vi.fn(async () => undefined);
+    const client = createOpenLibraryClient({
+      httpClient: { get } as unknown as OpenLibraryHttpClient,
+      maxRetries: 1,
+      sleep,
+    });
+
+    await expect(
+      client.search({ query: "harry", page: 1, pageSize: 10 }),
+    ).resolves.toMatchObject({ numFound: 0 });
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(sleep).toHaveBeenCalledWith(1_000);
+  });
+
+  it("fetches and validates work editions", async () => {
+    const { get, client } = setup();
+
+    get.mockResolvedValue({
+      data: {
+        size: 2,
+        entries: [
+          {
+            key: "/books/OL123M",
+            title: "A Book",
+            number_of_pages: 223,
+            publishers: ["A Publisher"],
+            publish_date: "1997",
+            isbn_10: ["0747532699"],
+            isbn_13: ["9780747532699"],
+            languages: [{ key: "/languages/eng" }],
+            works: [{ key: "/works/OL1W" }],
+          },
+          { key: "not-an-edition" },
+        ],
+      },
+    });
+
+    await expect(client.getEditions("OL1W")).resolves.toEqual([
+      expect.objectContaining({
+        key: "/books/OL123M",
+        number_of_pages: 223,
+        isbn_13: ["9780747532699"],
+      }),
+    ]);
+    expect(get).toHaveBeenCalledWith(
+      "/works/OL1W/editions.json",
+      expect.objectContaining({
+        params: { limit: 50, offset: 0 },
+      }),
+    );
+  });
+
+  it("does not retry a 404 response", async () => {
+    const get = vi.fn().mockRejectedValue({ response: { status: 404 } });
+    const client = createOpenLibraryClient({
+      httpClient: { get } as unknown as OpenLibraryHttpClient,
+      maxRetries: 1,
+      sleep: async () => undefined,
+    });
+
+    await expect(client.getWork("OL404W")).rejects.toMatchObject({
+      statusCode: 404,
+      code: "CATALOG_WORK_NOT_FOUND",
+    });
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not retry when Retry-After exceeds the remaining budget", async () => {
+    const get = vi.fn().mockRejectedValue({
+      response: {
+        status: 429,
+        headers: { "retry-after": "10" },
+      },
+    });
+    const sleep = vi.fn(async () => undefined);
+    const client = createOpenLibraryClient({
+      httpClient: { get } as unknown as OpenLibraryHttpClient,
+      maxRetries: 1,
+      authorBudgetMs: 100,
+      sleep,
+    });
+
+    await expect(client.getAuthor("OL1A")).rejects.toMatchObject({
+      statusCode: 503,
+      code: "CATALOG_RATE_LIMITED",
+    });
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(sleep).not.toHaveBeenCalled();
+  });
+
+  it("enforces the overall request budget", async () => {
+    const get = vi.fn(() => new Promise(() => undefined));
+    const client = createOpenLibraryClient({
+      httpClient: { get } as unknown as OpenLibraryHttpClient,
+      workBudgetMs: 25,
+      timeoutMs: 25,
+      maxRetries: 0,
+    });
+
+    await expect(client.getWork("OL1W")).rejects.toMatchObject({
+      statusCode: 504,
+      code: "CATALOG_TIMEOUT",
     });
   });
 });

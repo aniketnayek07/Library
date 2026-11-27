@@ -30,7 +30,11 @@ export function CategorySection({ category, index }: CategorySectionProps) {
     acknowledgeRecentlyAdded,
   } = useReadingLog();
   const books = allBooks.filter((book) => book.category === category);
-  const totalPages = books.reduce((total, book) => total + book.pages, 0);
+  const totalPages = books.reduce(
+    (total, book) => total + (book.pages ?? 0),
+    0,
+  );
+  const hasUnknownPages = books.some((book) => book.pages === null);
   const copy = COPY[category];
 
   return (
@@ -60,6 +64,7 @@ export function CategorySection({ category, index }: CategorySectionProps) {
             <span>
               {books.length} {books.length === 1 ? "book" : "books"} ·{" "}
               {totalPages.toLocaleString("en-GB")} pages
+              {hasUnknownPages ? " known" : ""}
             </span>
           </div>
         </div>

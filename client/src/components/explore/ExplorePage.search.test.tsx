@@ -11,6 +11,7 @@ import type { CatalogBook, CatalogSearchData } from "@foxglove/shared";
 
 import { ExplorePage } from "@/components/explore/ExplorePage";
 import { searchCatalog } from "@/lib/api";
+import { clearCatalogSearchCache } from "@/lib/catalog-search-cache";
 
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
@@ -26,6 +27,7 @@ vi.mock("@/context/reading-log-context", async (importOriginal) => {
   return {
     ...actual,
     useReadingLog: () => ({
+      books: [],
       refreshBooks: vi.fn(),
       markRecentlyAdded: vi.fn(),
     }),
@@ -102,6 +104,7 @@ async function renderExplore() {
 
 beforeEach(() => {
   mockedSearchCatalog.mockReset();
+  clearCatalogSearchCache();
   mockCatalogue();
 });
 
@@ -180,19 +183,15 @@ describe("Explore search integration", () => {
 
     fireEvent.change(input, { target: { value: "Dune" } });
     await screen.findByRole("heading", { name: "Dune" });
+    mockedSearchCatalog.mockClear();
 
     await user.click(screen.getByRole("button", { name: "Clear search" }));
-
-    await waitFor(() => {
-      expect(mockedSearchCatalog).toHaveBeenCalledWith(
-        expect.objectContaining({ query: "classic literature", page: 1 }),
-      );
-    });
 
     expect(
       await screen.findByRole("heading", { name: "Initial Book" }),
     ).toBeInTheDocument();
     expect(input).toHaveValue("");
+    expect(mockedSearchCatalog).not.toHaveBeenCalled();
   });
 
   it("shows empty results next to the search field", async () => {

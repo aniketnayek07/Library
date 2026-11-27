@@ -48,6 +48,9 @@ function sampleBook(overrides: Partial<BookDocument> = {}): BookDocument {
     catalogWorkKey: "/works/OL1W",
     publishedYear: 2020,
     totalPages: 200,
+    editionKey: null,
+    pageCountSource: null,
+    metadataFetchedAt: null,
     normalizedTitle: "approved book",
     normalizedAuthor: "a. writer",
     status: "published",
@@ -77,12 +80,10 @@ describe("shared-platform setup", () => {
     );
     expect(report.counts).toEqual({
       books: 0,
-      users: 0,
       readingProgress: 0,
       videoProgress: 0,
       contributions: 0,
       auditLog: 0,
-      authSessions: 0,
       systemMeta: 1,
     });
 

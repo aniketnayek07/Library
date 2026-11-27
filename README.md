@@ -6,13 +6,10 @@ printed library pamphlet rather than an admin dashboard.
 
 ![Foxglove Library preview](docs/preview.jpg)
 
-> **Build status:** Phase 10C self-managed authentication foundation is complete;
-> the legacy single-reader application remains operational and does not
-> initialize shared auth. The shared platform has an empty initial catalogue,
-> separate per-user data contracts, MongoDB-backed members and sessions,
-> Argon2id passwords, short-lived JWTs, HttpOnly refresh cookies, explicit
-> setup, and no automatic seeding or legacy data import. My Shelf now presents
-> Fiction
+> **Build status:** Phase 10B shared-platform data foundation is complete; the
+> legacy single-reader application remains operational. The shared platform has
+> an empty initial catalogue, separate per-user data contracts, explicit setup,
+> and no automatic seeding or legacy data import. My Shelf now presents Fiction
 > and Non-Fiction in one interactive spine-first 3D wooden bookshelf, with
 > varied book proportions, natural shelf rows, and a cover reveal on selection,
 > while preserving the existing reading-log dialog and progress flow. The
@@ -23,10 +20,11 @@ printed library pamphlet rather than an admin dashboard.
 > Fiction and Non-Fiction on a spine-first 3D wooden bookshelf with natural shelf
 > rows, varied book proportions, empty compartments, and automatic
 > reveal/highlight of newly added books. The add flow uses the existing
-> `POST /api/books` contract, requires a
-> user-selected shelf and a real page count, handles duplicates and uncertain
+> `POST /api/books` contract, requires a user-selected shelf, resolves the page
+> count from the selected Open Library edition, handles duplicates and uncertain
 > network outcomes, refreshes My Shelf from the backend, and updates statistics
-> from server-backed data.
+> from server-backed data. Explore hides books that are already on My Shelf using
+> ISBN, work, edition, and normalized title/author identity matching.
 >
 > Development startup now preflights ports 4000 and 5173 and reports the owning
 > PID/command before starting any watcher. Oversized JSON bodies return a
@@ -58,20 +56,39 @@ npm install
 npm run dev
 ```
 
-This runs a port preflight, builds the shared package, then starts:
+This runs a port preflight, builds the shared package once, then starts the API
+and the Vite client. The shared schema package is not put in watch mode by the
+default dev command, so a rewrite of `shared/dist` cannot restart the API or
+briefly break the proxy. If you are actively editing shared schemas, run
+`npm run dev:shared` in a second terminal and restart the API after it rebuilds.
+
+It starts:
 
 - **Client:** http://localhost:5173
 - **API:** http://localhost:4000
 - **Health check:** http://localhost:4000/api/health
 - **Proxied health check:** http://localhost:5173/api/health
 
-The preflight refuses to start if either port is occupied and prints the owning
-PID and redacted command line. It never terminates a process. Check manually
+The Vite client waits for the API health check before it starts listening, so
+opening the app immediately no longer produces a startup proxy error. Vite
+proxies `/api` to Express, so the client uses same-origin API paths during
+development.
+
+The preflight refuses to start if either port is occupied by an unrelated
+process and prints the owning PID and redacted command line. If the port belongs
+to a previous Foxglove Library dev session — Vite, `tsx watch`, or the
+`concurrently` runner from this repository — it stops that stale process
+automatically and continues. It never stops an unrelated process. Check manually
 without starting the app with:
 
 ```bash
 npm run dev:preflight
 ```
+
+Open Library requests use bounded per-attempt timeouts with automatic retries so
+a slow or temporarily unreachable catalogue is retried before the API returns a
+504. Search, work, edition, and author results are cached, and stale cached data
+is reused after transient failures.
 
 Stop the existing Foxglove development session before running a full clean build
 or test run. Those commands rebuild/clean the shared package, and a running
@@ -85,6 +102,7 @@ Individual commands:
 
 ```bash
 npm run dev:client     # frontend only
+npm run dev:client:wait # frontend after waiting for the API health check
 npm run dev:server     # API only
 npm run dev:shared     # rebuild shared schemas on change
 npm run clean          # remove generated dist folders and tsbuildinfo
@@ -134,14 +152,10 @@ migrated database no longer depends on a local SQLite file.
 `OPEN_LIBRARY_CONTACT_EMAIL` is optional. When set, it is included in the
 descriptive User-Agent sent to Open Library; no contact details are hardcoded.
 
-### Shared-platform data foundation and authentication
+### Shared-platform data foundation
 
-Phase 10B added the separate shared-platform data layer, and Phase 10C adds
-self-managed email/password authentication. No external identity provider is
-used. Shared mode is disabled by default and does not alter the legacy
-single-reader startup path.
-
-Backend shared-platform variables:
+Phase 10B adds a separate shared-platform data layer. It is disabled by default
+and does not alter the legacy single-reader startup path.
 
 ```env
 SHARED_PLATFORM=true
@@ -149,40 +163,7 @@ SHARED_MONGODB_URI=mongodb+srv://foxglove_shared_app:YOUR_DB_PASSWORD@cluster0.x
 SHARED_MONGODB_DB=foxglove_shared_library
 SHARED_PORT=4001
 SHARED_CORS_ORIGIN=http://localhost:5173
-AUTH_JWT_SECRET=replace-with-at-least-32-random-characters
-AUTH_JWT_ISSUER=foxglove-library
-AUTH_JWT_AUDIENCE=foxglove-shared-api
-AUTH_ACCESS_TOKEN_TTL=900
-AUTH_REFRESH_IDLE_TTL=604800
-AUTH_REFRESH_ABSOLUTE_TTL=2592000
-AUTH_COOKIE_SECURE=false
-AUTH_COOKIE_SAME_SITE=lax
-AUTH_COOKIE_NAME=foxglove_refresh
-AUTH_ALLOWED_ORIGINS=http://localhost:5173
 ```
-
-Frontend shared-platform variables:
-
-```env
-VITE_SHARED_PLATFORM=true
-VITE_SHARED_API_BASE_URL=/api/v1
-VITE_SHARED_API_PROXY_TARGET=http://localhost:4001
-```
-
-`AUTH_JWT_SECRET` is server-only and must never use a `VITE_` prefix. It must be
-at least 256 bits (32 characters) of random material from the backend
-environment; the app has no default secret. `AUTH_ALLOWED_ORIGINS` is a
-comma-separated allowlist of frontend origins allowed to call cookie-auth
-routes, and it is checked in addition to CORS. `AUTH_COOKIE_SAME_SITE=none`
-requires `AUTH_COOKIE_SECURE=true`, and production always requires secure
-cookies.
-
-Token lifetimes default to a 15-minute access JWT, a 7-day sliding refresh
-idle limit, and a 30-day absolute refresh limit. `AUTH_REFRESH_IDLE_TTL` must be
-shorter than `AUTH_REFRESH_ABSOLUTE_TTL`. Passwords are hashed with Argon2id
-(`m=19456 KiB`, `t=2`, `p=1`) using the Rust-backed `@node-rs/argon2` package;
-the service and its benchmark note live under
-`server/src/shared-platform/auth/`.
 
 `SHARED_MONGODB_DB` must be exactly `foxglove_shared_library`. The shared runtime
 refuses `foxglove_library` and unapproved database names. It never reads or
@@ -197,45 +178,15 @@ npm run setup:shared -- --confirm-shared-db
 On npm 11, use an extra separator if npm warns about an unknown config:
 `npm run setup:shared -- -- --confirm-shared-db`.
 
-This creates the required collections and indexes, including `auth_sessions`,
-plus a `system_meta` setup marker. It inserts zero books, users, sessions,
-progress records, video records, contributions, or audit events. Application
-startup validates the setup marker and indexes but never creates schema, seeds
-books, repairs setup, or runs migrations. The public catalogue remains empty
-until the future contribution approval workflow.
+This creates empty collections and indexes plus a `system_meta` setup marker. It
+inserts zero books, progress records, video records, contributions, or audit
+events. Application startup validates the setup marker and indexes but
+never creates schema, seeds books, repairs setup, or runs migrations. The public
+catalogue remains empty until the future contribution approval workflow.
 
 If setup is missing, the shared startup fails with instructions to run the setup
 command. The legacy app continues to use `MONGODB_URI` and `MONGODB_DB` when
 `SHARED_PLATFORM` is false.
-
-Shared-mode authentication endpoints:
-
-| Method | Endpoint | Behaviour |
-| --- | --- | --- |
-| `GET` | `/api/health` | Public health check |
-| `POST` | `/api/v1/auth/register` | Creates a `member` account, hashes the password, starts a session |
-| `POST` | `/api/v1/auth/login` | Verifies credentials and starts a session |
-| `POST` | `/api/v1/auth/refresh` | Rotates the refresh token and returns a new access JWT |
-| `POST` | `/api/v1/auth/logout` | Revokes the current session and clears the refresh cookie |
-| `GET` | `/api/v1/me` | Requires a valid Bearer access JWT; returns the caller's profile |
-
-Registration and login return the access token in JSON for in-memory use by the
-frontend and set the refresh token only as an HttpOnly, path-scoped cookie
-(`/api/v1/auth`). Refresh and logout require an exact allowed `Origin` and the
-`X-Foxglove-CSRF: 1` header. Refresh tokens are random secrets stored only as
-SHA-256 hashes in the `auth_sessions` collection; each refresh rotates the
-secret, and reuse outside a short concurrency grace window revokes the token
-family. Suspended or deleted accounts receive a generic login failure until the
-password is verified, then `403 ACCOUNT_UNAVAILABLE`. Registration always
-assigns `member`; the API never accepts a client-supplied role, status, or user
-ID. `GET /api/v1/me` returns `401 UNAUTHENTICATED` without a valid token and
-does not create a user.
-
-Roles are `member`, `moderator`, and `admin`. No admin bootstrap endpoint or
-default admin account exists. Email verification and password-reset delivery
-are intentionally deferred until an email provider and complete token workflow
-exist; the API does not claim to support them. Rate limiting and broader
-security headers are deferred to Phase 10G.
 
 ### Production / Render configuration
 
@@ -258,48 +209,16 @@ OPEN_LIBRARY_TIMEOUT_MS=8000
 CATALOG_CACHE_TTL_MS=300000
 ```
 
-Build-time legacy client variable:
+Build-time client variable:
 
 ```env
 VITE_API_BASE_URL=https://your-api.example.com/api
 ```
 
-Shared-platform Render services should use separate environment values:
-
-```env
-SHARED_PLATFORM=true
-SHARED_MONGODB_URI=mongodb+srv://foxglove_shared_app:YOUR_DB_PASSWORD@cluster0.xxxxx.mongodb.net/?retryWrites=true&w=majority
-SHARED_MONGODB_DB=foxglove_shared_library
-SHARED_PORT=10000
-SHARED_CORS_ORIGIN=https://your-shared-frontend.example.com
-AUTH_JWT_SECRET=generate-at-least-32-random-characters
-AUTH_JWT_ISSUER=foxglove-library
-AUTH_JWT_AUDIENCE=foxglove-shared-api
-AUTH_ACCESS_TOKEN_TTL=900
-AUTH_REFRESH_IDLE_TTL=604800
-AUTH_REFRESH_ABSOLUTE_TTL=2592000
-AUTH_COOKIE_SECURE=true
-AUTH_COOKIE_SAME_SITE=lax
-AUTH_COOKIE_NAME=foxglove_refresh
-AUTH_ALLOWED_ORIGINS=https://your-shared-frontend.example.com
-```
-
-```env
-VITE_SHARED_PLATFORM=true
-VITE_SHARED_API_BASE_URL=https://your-shared-api.example.com/api/v1
-```
-
-Store `AUTH_JWT_SECRET` as a backend secret. If the API and frontend are on
-different sites, use `AUTH_COOKIE_SAME_SITE=none` together with
-`AUTH_COOKIE_SECURE=true` and add the frontend origin to both
-`SHARED_CORS_ORIGIN` and `AUTH_ALLOWED_ORIGINS`.
-
-`VITE_API_PROXY_TARGET` and `VITE_SHARED_API_PROXY_TARGET` are development-only.
-`/api/health` is the health endpoint. The static service must serve the public
-video and cover assets from `client/dist`. Authentication is implemented only in
-the shared-platform path; rate limiting and broader security hardening remain
-future work. The legacy single-reader path remains unchanged and should not be
-exposed as a public multi-user service.
+`VITE_API_PROXY_TARGET` is development-only. `/api/health` is the health endpoint.
+The static service must serve the public video and cover assets from
+`client/dist`. Rate limiting and broader security hardening remain future work.
+The deployment is a single shared reading log.
 
 ### Migrating existing SQLite data
 
@@ -333,13 +252,19 @@ The existing editorial experience is preserved and now reads from MongoDB:
   cards, Load More pagination, retryable loading/error states, and inline search
   feedback with result counts, empty/error messages, retry, and a results jump.
 - Individual catalogue book details modal with cover, title, authors,
-  description, publication year, ISBN, subjects, Open Library link, loading
-  skeleton, error/retry, missing-metadata fallbacks, focus restoration, and
-  cancellation of stale requests.
-- Add-to-My-Shelf flow with explicit Fiction/Nonfiction selection, required
-  user-supplied page count, validation, pending state, duplicate detection,
-  uncertain-outcome reconciliation against `GET /api/books`, success/duplicate
-  feedback, backend shelf refresh, and View My Shelf navigation.
+  description, publication year, publisher, ISBN-10/ISBN-13, edition, page count,
+  language, subjects, Open Library link, loading skeleton, error/retry,
+  missing-metadata fallbacks, focus restoration, and cancellation of stale
+  requests.
+- Add-to-My-Shelf flow with explicit Fiction/Nonfiction selection, automatic
+  exact-edition page-count resolution, validation, pending state, duplicate
+  detection, uncertain-outcome reconciliation against `GET /api/books`,
+  success/duplicate feedback, backend shelf refresh, and View My Shelf
+  navigation. No manual page count is requested, and the shelf stores the same
+  edition/pages shown in the details dialog.
+- Search results are cached for 15 minutes in the browser session, and a failed
+  new search keeps the previous results visible with an inline Open Library
+  warning instead of blanking the catalogue.
 - QA-hardened interactions: focusable skip link, labelled modal sliders,
   cover-error placeholders, count-neutral metadata, valid crawler rules, a
   lazy-loaded Explore route, and a recoverable Explore chunk failure state.
@@ -357,7 +282,9 @@ Explore uses the existing `/api/catalog/search` endpoint through the shared Axio
 client and shared catalogue Zod schema. It does not call Open Library directly.
 Category filters use Open Library subject-qualified queries (`subject:fiction`
 and `subject:nonfiction`) because the backend search contract has no category
-parameter. No backend changes were required.
+parameter. Details requests pass the search result's ISBN to the API, and adding
+passes the resolved edition key, so the edition shown in Explore is the edition
+stored on My Shelf. No database migration is required.
 
 Key paths now live under `client/`:
 
@@ -442,7 +369,7 @@ GET /api/health
 | Method | Endpoint | Body | Description |
 |---|---|---|---|
 | `GET` | `/api/books` | — | All books in shelf order |
-| `POST` | `/api/books` | catalogue work, category, page count | Add a verified catalogue book |
+| `POST` | `/api/books` | catalogue work and category | Add a verified catalogue book |
 | `GET` | `/api/books/:id` | — | One book |
 | `PUT` | `/api/books/:id` | `{ "isRead": true }` | Mark read or unread |
 | `PUT` | `/api/books/:id/progress` | `{ "page": 120 }` | Update page progress |
@@ -461,6 +388,13 @@ Book resources return:
     "blurb": "…",
     "catalogWorkKey": null,
     "publishedYear": 1937,
+    "publishedDate": null,
+    "publisher": null,
+    "isbn10": null,
+    "isbn13": null,
+    "editionKey": null,
+    "language": null,
+    "subjects": [],
     "totalPages": 310,
     "currentPage": 0,
     "isRead": false,
@@ -479,6 +413,9 @@ Reading-state rules:
 - Moving page progress below the final page clears the finished state.
 - Repeated identical updates are no-ops and preserve the original finish date.
 - Pages outside `0…totalPages`, malformed bodies, and malformed ids are rejected.
+- When `totalPages` is `null`, progress updates and mark-read requests are
+  rejected with **422 `PAGE_COUNT_UNAVAILABLE`**; the UI explains that Open
+  Library has no verified page count for the edition.
 - Unknown slugs return **404**; malformed ids return **400**.
 
 Errors remain consistent:
@@ -501,7 +438,8 @@ Content-Type: application/json
 {
   "workKey": "/works/OL82563W",
   "category": "Fiction",
-  "totalPages": 223
+  "isbn": "9780747532699",
+  "editionKey": "/books/OL123M"
 }
 ```
 
@@ -517,6 +455,13 @@ Content-Type: application/json
     "blurb": "…",
     "catalogWorkKey": "/works/OL82563W",
     "publishedYear": 1997,
+    "publishedDate": "1997-06-26",
+    "publisher": "Bloomsbury",
+    "isbn10": "0747532699",
+    "isbn13": "9780747532699",
+    "editionKey": "/books/OL123M",
+    "language": "English",
+    "subjects": ["Fantasy"],
     "totalPages": 223,
     "currentPage": 0,
     "isRead": false,
@@ -531,17 +476,27 @@ Add-book rules:
 
 - `workKey` accepts a bare Open Library work ID or a full `/works/OL…W` key.
 - `category` must be exactly `Fiction` or `Nonfiction`.
-- `totalPages` must be a positive integer and is always supplied by the user.
-- Title, author, cover, description, and publication year come from the verified
-  Open Library work, never from client-supplied metadata.
+- `totalPages` is no longer accepted as trusted input. The server resolves the
+  page count from the selected Open Library edition; optional `isbn` and
+  `editionKey` hints prefer the exact edition shown in the details dialog, so
+  the shelf count matches what the reader saw.
+- The reading log uses a single progress slider; readers are never asked to type
+  a page count.
+- When no edition exposes a reliable `number_of_pages`, the book is still added
+  with `totalPages: null` rather than inventing a count. Page progress is then
+  unavailable until a verified count exists.
+- Title, author, cover, description, publication year, publisher, ISBN, edition,
+  language, and subjects come from the verified Open Library work and edition,
+  never from client-supplied metadata.
 - Every book starts unread at page 0 with no finish date.
 - New books are appended to the end of the selected category shelf.
 - Missing authors, covers, descriptions, or publication years use safe fallbacks:
   “Unknown author”, the neutral `/covers/placeholder.svg` cover, a short
   availability note, and `publishedYear: null`.
-- Duplicate work keys and exact normalized title/author matches with original
-  books return **409 `BOOK_ALREADY_EXISTS`** without changing existing progress.
-- A database-level partial unique index and service transaction protect against
+- Duplicate work keys, ISBN-10/ISBN-13, edition keys, and exact normalized
+  title/author matches return **409 `BOOK_ALREADY_EXISTS`** without changing
+  existing progress.
+- A database-level partial unique index and service checks protect against
   concurrent duplicate additions.
 
 ### Video progress API
@@ -702,9 +657,8 @@ circular dependencies.
 React Hook Form, Zod, Axios, Sonner, Fontsource variable fonts. Vitest + Testing
 Library with happy-dom for client tests.
 
-**Backend:** Node.js 22, Express 5, TypeScript, Zod, MongoDB Node.js driver,
-Axios, dotenv, CORS, `@node-rs/argon2`, `jose`. Vitest + Supertest with
-`mongodb-memory-server` for tests.
+**Backend:** Node.js, Express 5, TypeScript, Zod, MongoDB Node.js driver, Axios,
+dotenv, CORS. Vitest + Supertest with `mongodb-memory-server` for tests.
 
 **Database:** MongoDB Atlas, configurable URI/database name, persistent
 collections and indexes.
@@ -715,41 +669,23 @@ collections and indexes.
 npm test
 ```
 
-The current suite contains **40 test files / 325 tests**: 20 client files / 144
-tests, 19 server files / 178 tests, and 3 development-preflight tests. Server
+The current suite contains **37 test files / 298 tests**: 17 client files / 121
+tests, 19 server files / 174 tests, and 3 development-preflight tests. Server
 tests use an isolated in-memory MongoDB database, reconnect against the same test
 database for persistence checks, and mock Open Library clients/HTTP responses for
 all catalogue tests. Client tests cover the API adapter, live statistics,
 response/error parsing, provider save behavior, video progress
 restoration/queueing, Explore search and pagination, inline search feedback, the
 catalogue details modal, the add-to-shelf flow, the legacy shelf carousel tests,
-cover fallbacks, the skip link, the accessible progress slider, the 3D shelf’s
+cover fallbacks, the skip link, the accessible progress slider, and the 3D shelf’s
 fiction/non-fiction classification, empty compartments, duplicate suppression,
-new-book reveal, modal reuse, keyboard activation, cover fallback, shared-mode
-configuration, auth loading/signed-out/signed-in states, native sign-up and
-sign-in forms, password visibility, signed-out Sign In/Get Started navigation,
-the signed-in profile menu, mobile auth navigation, sign-out, in-memory token
-attachment, and single-flight refresh.
+new-book reveal, modal reuse, keyboard activation, and cover fallback.
 Development tests cover port detection and redaction of process command lines.
 Phase 10B tests
 cover empty setup, marker and index verification, idempotent setup, rejection of
 pre-existing data, legacy-database refusal, remote confirmation gating,
 per-user progress uniqueness, public projections, contribution/book separation,
 and startup validation without seeding.
-
-Phase 10C authentication coverage includes Argon2id password storage, duplicate
-normalized-email rejection, generic invalid-credential responses, suspended and
-deleted account handling, member-default roles, preservation of existing admin
-roles, rejection of client-supplied identity and roles, missing/expired/wrong-
-signature/wrong-issuer/wrong-audience JWT rejection, protected profile access,
-refresh rotation, old-token replay revocation, concurrent refresh grace
-handling, idle expiry, logout revocation, and Origin/CSRF checks. Coverage also
-includes the `auth_sessions` collection in setup, verification, indexes, and
-startup counts. Frontend coverage includes shared-mode configuration
-validation, auth loading, signed-out entry points, native sign-up/sign-in forms,
-client/server validation parity, password visibility, signed-in membership
-display, signed-out and profile navigation, responsive auth menus, sign-out,
-in-memory access tokens, and single-flight refresh with one retry.
 
 Hardening coverage includes CORS preflight/GET/POST/PUT, client/server timeout
 distinctions, environment validation, and field-by-field SQLite→MongoDB migration
@@ -896,21 +832,17 @@ npm run build
 | 9 | Full application testing, integration audit, and development reliability | Complete |
 | 10A | Multi-user public platform architecture and empty-catalogue amendment | Complete |
 | 10B | Shared-platform data foundation: contracts, repositories, empty setup, isolation guards | Complete |
-| 10C | Self-managed email/password authentication, Argon2id, JWT access tokens, rotating HttpOnly refresh sessions, protected `/api/v1/me`, native shared frontend auth | Complete |
-| 10D | Public catalogue and shared reading experience | Next |
+| 10C | Return to the single-reader application | Complete |
 
 ## Notes
 
 Foxglove Library is fictional. The newsletter remains a front-end demo and sends
-no email. The legacy app remains a single-reader shared library reading log. The
-shared-platform path uses first-party email/password authentication with
-Argon2id hashes, short-lived JWT access tokens, and MongoDB-backed refresh
-sessions; email verification, password reset, and rate limiting remain
-deferred. Public catalogue and contribution routes remain for later phases. Explore calls the existing catalogue endpoint and uses the
-existing add-book API to save selected works to My Shelf. The current Open Library work
-response does not include publisher, page count, or language, so the details
-modal reports those fields as not available and the add flow asks the reader for
-a page count rather than inventing one. Video saves triggered by page hiding or
+no email. The API is a single shared library reading log. Explore calls the existing catalogue endpoint and uses the existing
+add-book API to save selected works to My Shelf. Work details and the selected
+Open Library edition provide publisher, page count, ISBN, language, and edition
+metadata when available. The add flow never asks the reader for a page count;
+when no reliable edition count exists, the book is stored as unavailable and
+progress tracking explains why. Video saves triggered by page hiding or
 unloading are best-effort; browsers may cancel them.
 
 ### Verification databases

@@ -91,7 +91,29 @@ export function createBookAdditionService(
       throw duplicateError();
     }
 
-    const work = await catalogService.getWork(input.workKey);
+    const work = await catalogService.getWork(input.workKey, {
+      isbn: input.isbn ?? null,
+      editionKey: input.editionKey ?? null,
+    });
+    const totalPages = work.pageCount ?? null;
+
+    const identityMatch = await database.books
+      .find(
+        {
+          $or: [
+            { catalogWorkKey },
+            ...(work.isbn13 ? [{ isbn13: work.isbn13 }] : []),
+            ...(work.isbn10 ? [{ isbn10: work.isbn10 }] : []),
+            ...(work.editionKey ? [{ editionKey: work.editionKey }] : []),
+          ],
+        },
+        { projection: { _id: 1 } },
+      )
+      .limit(1)
+      .next();
+
+    if (identityMatch) throw duplicateError();
+
     const title = work.title.trim();
     const author =
       work.authors.length > 0
@@ -103,20 +125,17 @@ export function createBookAdditionService(
     const normalizedTitle = normalizeTitleAuthor(title);
     const normalizedAuthor = normalizeTitleAuthor(author);
 
-    const originals = await database.books
-      .find(
-        { catalogWorkKey: null },
-        { projection: { title: 1, author: 1 } },
-      )
+    const existingBooks = await database.books
+      .find({}, { projection: { title: 1, author: 1 } })
       .toArray();
 
-    const originalDuplicate = originals.some(
-      (original) =>
-        normalizeTitleAuthor(original.title) === normalizedTitle &&
-        normalizeTitleAuthor(original.author) === normalizedAuthor,
+    const duplicateByTitleAuthor = existingBooks.some(
+      (existing) =>
+        normalizeTitleAuthor(existing.title) === normalizedTitle &&
+        normalizeTitleAuthor(existing.author) === normalizedAuthor,
     );
 
-    if (originalDuplicate) throw duplicateError();
+    if (duplicateByTitleAuthor) throw duplicateError();
 
     let lastError: unknown = null;
 
@@ -140,7 +159,14 @@ export function createBookAdditionService(
         blurb,
         catalogWorkKey,
         publishedYear: work.publicationYear,
-        totalPages: input.totalPages,
+        publishedDate: work.publishedDate ?? null,
+        publisher: work.publisher ?? null,
+        isbn10: work.isbn10 ?? null,
+        isbn13: work.isbn13 ?? null,
+        editionKey: work.editionKey ?? null,
+        language: work.language ?? null,
+        subjects: work.subjects,
+        totalPages,
         currentPage: 0,
         isRead: false,
         finishedOn: null,

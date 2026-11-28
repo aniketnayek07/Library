@@ -5,9 +5,9 @@ export const SEASON = {
 } as const;
 
 export const FILM = {
-  src: "/video/welcome.mp4",
+  src: "/video/hero.mp4",
   illustration: "/video-poster.svg",
-  poster: "/video/welcome-poster.jpg",
-  fileName: "welcome.mp4",
-  duration: "0:24",
+  poster: "/video/hero-poster.jpg",
+  fileName: "hero.mp4",
+  duration: "0:10",
 } as const;

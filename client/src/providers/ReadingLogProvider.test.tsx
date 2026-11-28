@@ -127,6 +127,29 @@ describe("ReadingLogProvider", () => {
     expect(screen.getByTestId("log")).toHaveTextContent("the-hobbit=223");
   });
 
+  it("hides books without a verified page count from the shelf and statistics", async () => {
+    mockedGetBooks.mockResolvedValue([
+      ...ORIGINAL_BOOKS,
+      makeApiBook({
+        id: "no-page-count",
+        title: "No Page Count",
+        totalPages: null,
+      }),
+    ]);
+
+    renderDashboard();
+
+    await waitFor(() => {
+      expect(screen.getByTestId("status")).toHaveTextContent("ready");
+    });
+
+    expect(screen.getByTestId("books")).not.toHaveTextContent("No Page Count");
+    expect(screen.getByTestId("log")).not.toHaveTextContent("no-page-count");
+    expect(screen.getByTestId("stats")).toHaveTextContent(
+      "6:1161:1828:64:2:4:667",
+    );
+  });
+
   it("shows a meaningful error state when the initial fetch fails", async () => {
     mockedGetBooks.mockRejectedValue(
       new Error("The library catalogue is unreachable."),

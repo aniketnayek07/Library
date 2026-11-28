@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpRight, LibraryBig } from "lucide-react";
+import { LibraryBig } from "lucide-react";
 
 import { ShelfBook } from "@/components/books/ShelfBook";
 import { useReadingLog } from "@/context/reading-log-context";
@@ -111,10 +111,6 @@ function EmptyCompartment({ category }: { category: ShelfSection }) {
           {copy.emptyNote}
         </p>
       </div>
-      <a href="#explore" className="bookshelf-empty__link">
-        Explore the catalogue
-        <ArrowUpRight className="size-3.5" aria-hidden="true" />
-      </a>
     </div>
   );
 }

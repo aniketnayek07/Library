@@ -36,8 +36,7 @@ export function MobileMenu({ progress, activeId }: MobileMenuProps) {
       >
         <DialogTitle className="sr-only">Foxglove Library menu</DialogTitle>
         <DialogDescription className="sr-only">
-          Navigate to the challenge, shelf, Explore, reading room, or library
-          details.
+          Navigate to the challenge, shelf, progress, or library details.
         </DialogDescription>
 
         <div className="flex min-h-[100dvh] flex-col px-5 py-5 sm:px-8">

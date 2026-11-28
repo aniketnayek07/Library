@@ -323,10 +323,10 @@ describe("Bookshelf", () => {
       within(fiction).getByText("The fiction shelf is waiting."),
     ).toBeInTheDocument();
     expect(
-      within(fiction).getByRole("link", {
+      within(fiction).queryByRole("link", {
         name: "Explore the catalogue",
       }),
-    ).toHaveAttribute("href", "#explore");
+    ).not.toBeInTheDocument();
     expect(
       within(nonfiction).getByRole("button", {
         name: "Open the reading log for A True Story",
@@ -397,6 +397,8 @@ describe("Bookshelf", () => {
 
     await user.click(button);
 
+    expect(screen.getByTestId("book-cover-preview")).toBeInTheDocument();
+
     await waitFor(
       () => {
         expect(openReadingLog).toHaveBeenCalledWith(
@@ -404,8 +406,11 @@ describe("Bookshelf", () => {
           button,
         );
       },
-      { timeout: 1_500 },
+      { timeout: 2_500 },
     );
+    expect(
+      screen.queryByTestId("book-cover-preview"),
+    ).not.toBeInTheDocument();
   });
 
   it("supports keyboard focus and Enter activation", async () => {
@@ -430,7 +435,7 @@ describe("Bookshelf", () => {
           button,
         );
       },
-      { timeout: 1_500 },
+      { timeout: 2_500 },
     );
   });
 

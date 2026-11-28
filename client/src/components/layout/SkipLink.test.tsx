@@ -7,7 +7,7 @@ import { SkipLink } from "@/components/layout/SkipLink";
 describe("SkipLink", () => {
   it("moves focus to the main landmark without changing the route", async () => {
     const user = userEvent.setup();
-    window.location.hash = "#explore";
+    window.location.hash = "#shelf";
 
     render(
       <>
@@ -21,6 +21,6 @@ describe("SkipLink", () => {
     await user.click(screen.getByRole("link", { name: "Skip to content" }));
 
     expect(screen.getByRole("main")).toHaveFocus();
-    expect(window.location.hash).toBe("#explore");
+    expect(window.location.hash).toBe("#shelf");
   });
 });

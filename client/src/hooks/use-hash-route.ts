@@ -1,7 +1,5 @@
 import { useEffect, useState } from "react";
 
-export type AppRoute = "home" | "explore";
-
 export function useHashRoute() {
   const [hash, setHash] = useState(() => window.location.hash);
 
@@ -12,8 +10,5 @@ export function useHashRoute() {
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
 
-  return {
-    hash,
-    route: (hash === "#explore" ? "explore" : "home") as AppRoute,
-  };
+  return { hash };
 }

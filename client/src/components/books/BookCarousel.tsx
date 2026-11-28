@@ -218,15 +218,8 @@ export function BookCarousel({
           The {categoryCopy(category)} shelf is waiting.
         </p>
         <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-ink-soft">
-          Find something in the catalogue and add it to your{" "}
-          {categoryCopy(category)} shelf.
+          There are no books on this shelf yet.
         </p>
-        <a
-          href="#explore"
-          className="mt-5 inline-flex items-center justify-center rounded-full border border-line-strong bg-surface px-4 py-2 text-[0.6875rem] font-semibold tracking-[0.12em] text-forest uppercase transition-colors hover:border-forest/40 hover:bg-forest hover:text-cream focus-visible:ring-2 focus-visible:ring-gold/40 focus-visible:outline-none"
-        >
-          Explore the catalogue
-        </a>
       </div>
     );
   }

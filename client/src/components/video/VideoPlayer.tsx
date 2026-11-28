@@ -282,7 +282,7 @@ export function VideoPlayer({ src, poster, illustration }: VideoPlayerProps) {
     setRestoring(false);
     setStatus({
       kind: "error",
-      message: "The welcome film couldn't be loaded.",
+      message: "The film couldn't be loaded.",
     });
   };
 
@@ -294,7 +294,7 @@ export function VideoPlayer({ src, poster, illustration }: VideoPlayerProps) {
         ? previous
         : {
             kind: "ready",
-            message: "Playing the welcome film.",
+            message: "Playing the film.",
           },
     );
   };
@@ -314,8 +314,8 @@ export function VideoPlayer({ src, poster, illustration }: VideoPlayerProps) {
                 The reading room is being prepared.
               </p>
               <p className="mt-3 text-sm leading-relaxed text-cream/60">
-                The welcome film will appear here once the library&apos;s video
-                is added.
+                The film will appear here once the library&apos;s video is
+                added.
               </p>
             </div>
           </div>
@@ -328,7 +328,7 @@ export function VideoPlayer({ src, poster, illustration }: VideoPlayerProps) {
               controls
               playsInline
               preload="metadata"
-              aria-label="Foxglove Library welcome film"
+              aria-label="Foxglove Library film"
               aria-busy={restoring}
               onLoadedMetadata={handleLoadedMetadata}
               onPlay={handlePlay}

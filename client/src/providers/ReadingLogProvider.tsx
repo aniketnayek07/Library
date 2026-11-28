@@ -54,23 +54,27 @@ export function ReadingLogProvider({ children }: { children: ReactNode }) {
     void loadBooks();
   }, [loadBooks]);
 
-  const books = useMemo(() => toUiBooks(apiBooks), [apiBooks]);
-  const log = useMemo(() => toReadingLog(apiBooks), [apiBooks]);
+  const visibleApiBooks = useMemo(
+    () => apiBooks.filter((book) => book.totalPages !== null),
+    [apiBooks],
+  );
+  const books = useMemo(() => toUiBooks(visibleApiBooks), [visibleApiBooks]);
+  const log = useMemo(() => toReadingLog(visibleApiBooks), [visibleApiBooks]);
   const stats = useMemo(() => getSeasonStats(books, log), [books, log]);
 
   const currentBook = useMemo<Book | null>(() => {
-    const inProgress = apiBooks.find(
+    const inProgress = visibleApiBooks.find(
       (book) =>
         book.totalPages !== null &&
         book.currentPage > 0 &&
         book.currentPage < book.totalPages,
     );
-    const notStarted = apiBooks.find((book) => book.currentPage === 0);
+    const notStarted = visibleApiBooks.find((book) => book.currentPage === 0);
     const chosen =
-      inProgress ?? notStarted ?? apiBooks[apiBooks.length - 1] ?? null;
+      inProgress ?? notStarted ?? visibleApiBooks[visibleApiBooks.length - 1] ?? null;
 
     return chosen ? toUiBook(chosen) : null;
-  }, [apiBooks]);
+  }, [visibleApiBooks]);
 
   const beginSave = useCallback((bookId: string) => {
     pendingSaves.current.add(bookId);

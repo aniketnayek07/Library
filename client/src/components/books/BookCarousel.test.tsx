@@ -308,8 +308,8 @@ describe("BookCarousel", () => {
       screen.getByText("The fiction shelf is waiting."),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: "Explore the catalogue" }),
-    ).toHaveAttribute("href", "#explore");
+      screen.queryByRole("link", { name: "Explore the catalogue" }),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("region", { name: "Fiction books" }),
     ).not.toBeInTheDocument();

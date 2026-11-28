@@ -9,34 +9,24 @@ printed library pamphlet rather than an admin dashboard.
 > **Build status:** Phase 10B shared-platform data foundation is complete; the
 > legacy single-reader application remains operational. The shared platform has
 > an empty initial catalogue, separate per-user data contracts, explicit setup,
-> and no automatic seeding or legacy data import. My Shelf now presents Fiction
-> and Non-Fiction in one interactive spine-first 3D wooden bookshelf, with
-> varied book proportions, natural shelf rows, and a cover reveal on selection,
-> while preserving the existing reading-log dialog and progress flow. The
-> backend runs on MongoDB Atlas. Explore supports live Open Library
-> search, filters, pagination, an individual book-details modal, and adding
-> catalogue books to My Shelf. Search reports loading, result counts, empty
-> results, and failures directly beside the search field. My Shelf presents
-> Fiction, Non-Fiction, and Finished on a spine-first 3D wooden bookshelf with
-> natural shelf rows, varied book proportions, empty compartments, and automatic
-> reveal/highlight of newly added books. Completing a book moves it into the
-> Finished compartment automatically. The add flow uses the existing
-> `POST /api/books` contract, requires a user-selected shelf, resolves the page
-> count from the selected Open Library edition, handles duplicates and uncertain
-> network outcomes, refreshes My Shelf from the backend, and updates statistics
-> from server-backed data. Explore hides books that are already on My Shelf using
-> ISBN, work, edition, and normalized title/author identity matching.
+> and no automatic seeding or legacy data import. My Shelf presents Fiction,
+> Non-Fiction, and Finished on one interactive spine-first 3D wooden bookshelf,
+> with varied book proportions, natural shelf rows, per-list read counts, and a
+> cover preview before the reading-log dialog opens. Completing a book moves it
+> into the Finished compartment automatically. The hero now features a short film
+> with saved playback position, the shelf appears before the season statistics,
+> and the footer is a compact navigation strip. Explore and the separate reading
+> room section were removed from the interface. The backend runs on MongoDB Atlas.
 >
-> Development startup now preflights ports 4000 and 5173 and reports the owning
+> Development startup preflights ports 4000 and 5173 and reports the owning
 > PID/command before starting any watcher. Oversized JSON bodies return a
 > structured 413 instead of a 500, and CORS no longer advertises a static origin
-> to unconfigured clients. QA hardening also includes accessible skip-link focus,
+> to unconfigured clients. QA hardening includes accessible skip-link focus,
 > accessible-name fixes, cover fallbacks with reserved proportions, an accessible
-> progress slider, valid `robots.txt`, count-neutral metadata, a lazy-loaded
-> Explore route, and a recoverable Explore chunk-load failure state. Lighthouse
-> accessibility, best-practices, and SEO checks pass with no reported failures.
-> The existing visual design, typography, covers, poster illustration, dialogs,
-> transcript, video controls, and responsive layouts were preserved.
+> progress slider, valid `robots.txt`, count-neutral metadata, and the
+> single-image Docker deployment. The existing visual design, typography, covers,
+> poster illustration, dialogs, transcript, video controls, and responsive
+> layouts were preserved.
 
 ## Monorepo
 
@@ -271,8 +261,8 @@ MongoDB, then fills in any missing original challenge books. It is safe to rerun
 The existing editorial experience is preserved and now reads from MongoDB:
 
 - Announcement bar, sticky navigation, mobile menu, and reading-log CTA.
-- Hero with book stack, rotating seal, and current-read card.
-- Reading overview with animated ring, category split bars, and live season stats.
+- Hero with the season introduction and a short film on the right, including
+  saved-position restore, pause-save, controls, and visible saving/error feedback.
 - Fiction and Non-Fiction spine-first 3D bookshelf with the full backend shelf,
   varied book heights, widths, depths, and leaning, cover-derived spine palettes,
   natural shelf rows, contact shadows, empty compartments, and newly added-book
@@ -282,32 +272,16 @@ The existing editorial experience is preserved and now reads from MongoDB:
 - Finished shelf collects every completed book automatically and removes it from
   the Fiction/Non-Fiction compartments, so the book moves to the new section as
   soon as its last page is recorded.
-- Newly added catalogue books are highlighted and brought into view in the correct
-  bookshelf compartment after the backend confirms and refreshes the shelf.
-- Self-hosted 24-second welcome film with modal player, transcript, saved-position
-  restore, pause-save, and visible saving/error feedback.
-- Dedicated Explore page at `#explore` with desktop/mobile navigation, active
-  states, live Open Library search, debounced queries, subject filters, discovery
-  cards, Load More pagination, retryable loading/error states, and inline search
-  feedback with result counts, empty/error messages, retry, and a results jump.
-- Individual catalogue book details modal with cover, title, authors,
-  description, publication year, publisher, ISBN-10/ISBN-13, edition, page count,
-  language, subjects, Open Library link, loading skeleton, error/retry,
-  missing-metadata fallbacks, focus restoration, and cancellation of stale
-  requests.
-- Add-to-My-Shelf flow with explicit Fiction/Nonfiction selection, automatic
-  exact-edition page-count resolution, validation, pending state, duplicate
-  detection, uncertain-outcome reconciliation against `GET /api/books`,
-  success/duplicate feedback, backend shelf refresh, and View My Shelf
-  navigation. No manual page count is requested, and the shelf stores the same
-  edition/pages shown in the details dialog.
-- Search results are cached for 15 minutes in the browser session, and a failed
-  new search keeps the previous results visible with an inline Open Library
-  warning instead of blanking the catalogue.
+- Books without a verified page count are omitted from the visible shelf and
+  season statistics.
+- Clicking a book lifts its cover out of the shelf, flips it open, then opens the
+  reading-log dialog after 1.5 seconds without colliding with neighbouring books.
+- Reading overview with animated ring, category split bars, and live season stats,
+  placed below the shelf.
+- Compact footer with challenge, shelf, progress, contact, and back-to-top links.
 - QA-hardened interactions: focusable skip link, labelled modal sliders,
-  cover-error placeholders, count-neutral metadata, valid crawler rules, a
-  lazy-loaded Explore route, and a recoverable Explore chunk failure state.
-- Newsletter validation, footer, responsive layouts, and reduced-motion support.
+  cover-error placeholders, count-neutral metadata, valid crawler rules, and
+  responsive layouts.
 - Branded loading skeleton, retryable connection error, and empty-shelf states.
 
 The backend is the source of truth. The client fetches books on load, adapts the
@@ -317,32 +291,24 @@ longer read or written. Video playback position is fetched before native control
 are enabled, then saved on pause, at the end, and best-effort when the page is
 hidden or closed.
 
-Explore uses the existing `/api/catalog/search` endpoint through the shared Axios
-client and shared catalogue Zod schema. It does not call Open Library directly.
-Category filters use Open Library subject-qualified queries (`subject:fiction`
-and `subject:nonfiction`) because the backend search contract has no category
-parameter. Details requests pass the search result's ISBN to the API, and adding
-passes the resolved edition key, so the edition shown in Explore is the edition
-stored on My Shelf. No database migration is required.
+The Open Library catalogue API remains available on the backend, but the Explore
+page and Add to My Shelf interface were removed from the website. The home page
+uses hash navigation for the challenge, shelf, progress, and footer sections.
 
 Key paths now live under `client/`:
 
 ```text
 client/src/
-  components/      sections, layout, books, explore, video, dialogs, states
+  components/      sections, layout, books, video, dialogs, states
   context/         reading-log and dialog contexts
   data/            season constants and shared navigation items
-  hooks/           hash route, catalogue search, active section, viewport helpers
+  hooks/           hash route and active-section helpers
   lib/             Axios API client, book adapter, stats, video progress helpers
   providers/       async reading-log state and dialog controller
 client/public/
   covers/          bespoke SVG covers and the catalogue placeholder
-  video/           welcome.mp4 and poster frame
+  video/           hero.mp4 and its poster frame
 ```
-
-Explore uses the existing hash navigation rather than a new routing dependency.
-The active nav state follows the current section on the home page and switches to
-Explore while `#explore` is open.
 
 ## Backend
 
@@ -875,14 +841,12 @@ npm run build
 
 ## Notes
 
-Foxglove Library is fictional. The newsletter remains a front-end demo and sends
-no email. The API is a single shared library reading log. Explore calls the existing catalogue endpoint and uses the existing
-add-book API to save selected works to My Shelf. Work details and the selected
-Open Library edition provide publisher, page count, ISBN, language, and edition
-metadata when available. The add flow never asks the reader for a page count;
-when no reliable edition count exists, the book is stored as unavailable and
-progress tracking explains why. Video saves triggered by page hiding or
-unloading are best-effort; browsers may cancel them.
+Foxglove Library is fictional. The API is a single shared library reading log.
+The current website keeps the Open Library catalogue endpoints available on the
+backend, but the Explore page and Add to My Shelf interface have been removed.
+The hero film saves playback position through the existing video-progress API;
+saves triggered by page hiding or unloading are best-effort and browsers may
+cancel them.
 
 ### AI-assisted development
 

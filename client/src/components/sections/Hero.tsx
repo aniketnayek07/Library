@@ -11,8 +11,8 @@ export function Hero() {
   return (
     <section id="top" aria-labelledby="hero-heading" className="hero-surface">
       <div className="container-editorial relative z-10">
-        <div className="grid items-start gap-12 pt-12 pb-10 sm:pt-16 lg:grid-cols-[1.04fr_0.96fr] lg:gap-10 lg:pt-20 lg:pb-14">
-          <div className="max-w-[640px]">
+        <div className="grid grid-cols-1 items-start gap-12 pt-12 pb-10 sm:pt-16 lg:grid-cols-[1.04fr_0.96fr] lg:gap-10 lg:pt-20 lg:pb-14">
+          <div className="min-w-0 max-w-[640px]">
             <p
               className="eyebrow hero-rise flex items-center gap-3 text-[0.6rem] tracking-[0.14em] text-gold-ink sm:text-[0.6875rem] sm:tracking-[0.18em]"
               style={{ animationDelay: "40ms" }}
@@ -83,7 +83,7 @@ export function Hero() {
           </div>
 
           <div
-            className="hero-rise relative"
+            className="hero-rise relative min-w-0"
             style={{ animationDelay: "220ms" }}
           >
             <div className="overflow-hidden rounded-[26px] border border-forest/20 bg-forest-deep shadow-[0_34px_70px_-38px_rgba(13,40,31,0.7)]">

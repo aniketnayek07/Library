@@ -1338,6 +1338,11 @@
 }
 
 @media (max-width: 767px) {
+  .shelf-book__pages,
+  .shelf-book__top {
+    display: none;
+  }
+
   .bookshelf-compartment__header {
     flex-direction: column;
     align-items: flex-start;

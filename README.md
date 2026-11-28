@@ -9,34 +9,24 @@ printed library pamphlet rather than an admin dashboard.
 > **Build status:** Phase 10B shared-platform data foundation is complete; the
 > legacy single-reader application remains operational. The shared platform has
 > an empty initial catalogue, separate per-user data contracts, explicit setup,
-> and no automatic seeding or legacy data import. My Shelf now presents Fiction
-> and Non-Fiction in one interactive spine-first 3D wooden bookshelf, with
-> varied book proportions, natural shelf rows, and a cover reveal on selection,
-> while preserving the existing reading-log dialog and progress flow. The
-> backend runs on MongoDB Atlas. Explore supports live Open Library
-> search, filters, pagination, an individual book-details modal, and adding
-> catalogue books to My Shelf. Search reports loading, result counts, empty
-> results, and failures directly beside the search field. My Shelf presents
-> Fiction, Non-Fiction, and Finished on a spine-first 3D wooden bookshelf with
-> natural shelf rows, varied book proportions, empty compartments, and automatic
-> reveal/highlight of newly added books. Completing a book moves it into the
-> Finished compartment automatically. The add flow uses the existing
-> `POST /api/books` contract, requires a user-selected shelf, resolves the page
-> count from the selected Open Library edition, handles duplicates and uncertain
-> network outcomes, refreshes My Shelf from the backend, and updates statistics
-> from server-backed data. Explore hides books that are already on My Shelf using
-> ISBN, work, edition, and normalized title/author identity matching.
+> and no automatic seeding or legacy data import. My Shelf presents Fiction,
+> Non-Fiction, and Finished on one interactive spine-first 3D wooden bookshelf,
+> with varied book proportions, natural shelf rows, per-list read counts, and a
+> cover preview before the reading-log dialog opens. Completing a book moves it
+> into the Finished compartment automatically. The hero now features a short film
+> with saved playback position, the shelf appears before the season statistics,
+> and the footer is a compact navigation strip. Explore and the separate reading
+> room section were removed from the interface. The backend runs on MongoDB Atlas.
 >
-> Development startup now preflights ports 4000 and 5173 and reports the owning
+> Development startup preflights ports 4000 and 5173 and reports the owning
 > PID/command before starting any watcher. Oversized JSON bodies return a
 > structured 413 instead of a 500, and CORS no longer advertises a static origin
-> to unconfigured clients. QA hardening also includes accessible skip-link focus,
+> to unconfigured clients. QA hardening includes accessible skip-link focus,
 > accessible-name fixes, cover fallbacks with reserved proportions, an accessible
-> progress slider, valid `robots.txt`, count-neutral metadata, a lazy-loaded
-> Explore route, and a recoverable Explore chunk-load failure state. Lighthouse
-> accessibility, best-practices, and SEO checks pass with no reported failures.
-> The existing visual design, typography, covers, poster illustration, dialogs,
-> transcript, video controls, and responsive layouts were preserved.
+> progress slider, valid `robots.txt`, count-neutral metadata, and the
+> single-image Docker deployment. The existing visual design, typography, covers,
+> poster illustration, dialogs, transcript, video controls, and responsive
+> layouts were preserved.
 
 ## Monorepo
 
@@ -271,8 +261,8 @@ MongoDB, then fills in any missing original challenge books. It is safe to rerun
 The existing editorial experience is preserved and now reads from MongoDB:
 
 - Announcement bar, sticky navigation, mobile menu, and reading-log CTA.
-- Hero with book stack, rotating seal, and current-read card.
-- Reading overview with animated ring, category split bars, and live season stats.
+- Hero with the season introduction and a short film on the right, including
+  saved-position restore, pause-save, controls, and visible saving/error feedback.
 - Fiction and Non-Fiction spine-first 3D bookshelf with the full backend shelf,
   varied book heights, widths, depths, and leaning, cover-derived spine palettes,
   natural shelf rows, contact shadows, empty compartments, and newly added-book
@@ -282,32 +272,16 @@ The existing editorial experience is preserved and now reads from MongoDB:
 - Finished shelf collects every completed book automatically and removes it from
   the Fiction/Non-Fiction compartments, so the book moves to the new section as
   soon as its last page is recorded.
-- Newly added catalogue books are highlighted and brought into view in the correct
-  bookshelf compartment after the backend confirms and refreshes the shelf.
-- Self-hosted 24-second welcome film with modal player, transcript, saved-position
-  restore, pause-save, and visible saving/error feedback.
-- Dedicated Explore page at `#explore` with desktop/mobile navigation, active
-  states, live Open Library search, debounced queries, subject filters, discovery
-  cards, Load More pagination, retryable loading/error states, and inline search
-  feedback with result counts, empty/error messages, retry, and a results jump.
-- Individual catalogue book details modal with cover, title, authors,
-  description, publication year, publisher, ISBN-10/ISBN-13, edition, page count,
-  language, subjects, Open Library link, loading skeleton, error/retry,
-  missing-metadata fallbacks, focus restoration, and cancellation of stale
-  requests.
-- Add-to-My-Shelf flow with explicit Fiction/Nonfiction selection, automatic
-  exact-edition page-count resolution, validation, pending state, duplicate
-  detection, uncertain-outcome reconciliation against `GET /api/books`,
-  success/duplicate feedback, backend shelf refresh, and View My Shelf
-  navigation. No manual page count is requested, and the shelf stores the same
-  edition/pages shown in the details dialog.
-- Search results are cached for 15 minutes in the browser session, and a failed
-  new search keeps the previous results visible with an inline Open Library
-  warning instead of blanking the catalogue.
+- Books without a verified page count are omitted from the visible shelf and
+  season statistics.
+- Clicking a book lifts its cover out of the shelf, flips it open, then opens the
+  reading-log dialog after 1.5 seconds without colliding with neighbouring books.
+- Reading overview with animated ring, category split bars, and live season stats,
+  placed below the shelf.
+- Compact footer with challenge, shelf, progress, contact, and back-to-top links.
 - QA-hardened interactions: focusable skip link, labelled modal sliders,
-  cover-error placeholders, count-neutral metadata, valid crawler rules, a
-  lazy-loaded Explore route, and a recoverable Explore chunk failure state.
-- Newsletter validation, footer, responsive layouts, and reduced-motion support.
+  cover-error placeholders, count-neutral metadata, valid crawler rules, and
+  responsive layouts.
 - Branded loading skeleton, retryable connection error, and empty-shelf states.
 
 The backend is the source of truth. The client fetches books on load, adapts the
@@ -317,32 +291,24 @@ longer read or written. Video playback position is fetched before native control
 are enabled, then saved on pause, at the end, and best-effort when the page is
 hidden or closed.
 
-Explore uses the existing `/api/catalog/search` endpoint through the shared Axios
-client and shared catalogue Zod schema. It does not call Open Library directly.
-Category filters use Open Library subject-qualified queries (`subject:fiction`
-and `subject:nonfiction`) because the backend search contract has no category
-parameter. Details requests pass the search result's ISBN to the API, and adding
-passes the resolved edition key, so the edition shown in Explore is the edition
-stored on My Shelf. No database migration is required.
+The Open Library catalogue API remains available on the backend, but the Explore
+page and Add to My Shelf interface were removed from the website. The home page
+uses hash navigation for the challenge, shelf, progress, and footer sections.
 
 Key paths now live under `client/`:
 
 ```text
 client/src/
-  components/      sections, layout, books, explore, video, dialogs, states
+  components/      sections, layout, books, video, dialogs, states
   context/         reading-log and dialog contexts
   data/            season constants and shared navigation items
-  hooks/           hash route, catalogue search, active section, viewport helpers
+  hooks/           hash route and active-section helpers
   lib/             Axios API client, book adapter, stats, video progress helpers
   providers/       async reading-log state and dialog controller
 client/public/
   covers/          bespoke SVG covers and the catalogue placeholder
-  video/           welcome.mp4 and poster frame
+  video/           hero.mp4 and its poster frame
 ```
-
-Explore uses the existing hash navigation rather than a new routing dependency.
-The active nav state follows the current section on the home page and switches to
-Explore while `#explore` is open.
 
 ## Backend
 
@@ -708,144 +674,97 @@ collections and indexes.
 npm test
 ```
 
-The current suite contains **37 test files / 298 tests**: 17 client files / 121
-tests, 19 server files / 174 tests, and 3 development-preflight tests. Server
-tests use an isolated in-memory MongoDB database, reconnect against the same test
-database for persistence checks, and mock Open Library clients/HTTP responses for
-all catalogue tests. Client tests cover the API adapter, live statistics,
-response/error parsing, provider save behavior, video progress
-restoration/queueing, Explore search and pagination, inline search feedback, the
-catalogue details modal, the add-to-shelf flow, the legacy shelf carousel tests,
-cover fallbacks, the skip link, the accessible progress slider, and the 3D shelf’s
-fiction/non-fiction classification, empty compartments, duplicate suppression,
-new-book reveal, modal reuse, keyboard activation, and cover fallback.
-Development tests cover port detection and redaction of process command lines.
-Phase 10B tests
-cover empty setup, marker and index verification, idempotent setup, rejection of
-pre-existing data, legacy-database refusal, remote confirmation gating,
-per-user progress uniqueness, public projections, contribution/book separation,
-and startup validation without seeding.
+The current suite contains:
 
-Hardening coverage includes CORS preflight/GET/POST/PUT, client/server timeout
-distinctions, environment validation, and field-by-field SQLite→MongoDB migration
-tests using temporary SQLite fixtures and `mongodb-memory-server`.
+- **Client:** 10 test files / 73 tests
+- **Server:** 20 test files / 188 tests
+- **Preflight:** 4 tests
 
-Search-feedback coverage includes immediate pending feedback while typing,
-debounced title/author requests, result counts, empty results, inline errors with
-retry, category-only labels, form submission, clearing, and filter combinations.
+Server tests use an isolated in-memory MongoDB database, reconnect against the
+same test database for persistence checks, and mock Open Library clients/HTTP
+responses for catalogue tests. They cover the books API, reading and video
+progress, validation and error envelopes, MongoDB persistence, migrations,
+static-client serving, Docker-facing health checks, and Open Library search/work
+normalization.
 
-Shelf coverage includes fiction/non-fiction classification, spine and format
-rendering, empty compartments, duplicate suppression, new-book reveal, existing
-dialog reuse, keyboard activation, cover fallback, responsive row capacity, and
-larger collections wrapping into additional physical shelves. The retained legacy
-carousel tests continue to cover filtering, arrow navigation, and keyboard
-scrolling until those components are retired.
+Client tests cover API parsing and error handling, book adaptation, per-list and
+season statistics, read/unread updates, page progress, the Finished shelf,
+books-without-pages filtering, video progress restoration/writing, the cover
+preview/reading-log flow, responsive shelf behaviour, accessibility helpers, and
+shared contract validation.
 
-Phase 8D QA coverage includes skip-link focus without route changes, shelf cover
-error fallbacks, accessible slider thumb labels, the lazy Explore failure
-fallback, and the existing shelf, search, details, add-to-shelf, progress, and
-error/retry regressions.
+## Verification
 
-Phase 9 QA coverage includes occupied-port detection, secret redaction in process
-diagnostics, CORS rejection of unconfigured origins, 413 handling for oversized
-JSON bodies, API envelope/validation checks, MongoDB index/persistence checks,
-reading workflow and statistics, video restore/end behavior, and catalogue
-cold/warm cache measurements.
-
-Catalogue-details coverage includes opening from a card, API work details,
-successful metadata, missing optional fields, loading skeleton, network/upstream
-errors, retry, close button, Escape, backdrop dismissal, focus restoration, and
-stale-response cancellation.
-
-Add-to-shelf coverage includes category/page validation, exact request payload,
-successful submission, duplicate responses, network failure, API timeout,
-upstream catalogue timeout, uncertain-outcome reconciliation, double-submission
-prevention, shelf refresh, statistics refresh, and success-panel navigation.
-
-Client and shared integration coverage includes:
-
-- API-to-UI book adaptation, including unknown publication years.
-- Dynamic overall, category, finished, in-progress, and pages-to-go statistics.
-- Successful book fetch, loading state, and a retryable initial-load failure.
-- Page updates applied only after API confirmation.
-- Failed updates preserving the last saved value and leaving statistics unchanged.
-- Invalid page rejection before any API call.
-- Duplicate-save prevention while a request is pending.
-- Confirmed read/unread status replacing the local book state.
-- Shelves that recalculate correctly when the backend does not return six books.
-- Shared Zod parsing of book lists, single books, status/progress responses, video
-  progress responses, API error envelopes, unreachable servers, and
-  contract-breaking responses.
-- Video restoration for zero, valid, near-end, beyond-duration, and unavailable
-  duration values.
-- Video position formatting and unchanged-position deduplication.
-- Serialized video writes and loading that waits for pending writes before a
-  reopened player restores.
-- Explore hero, search, filters, discovery cards, catalogue empty state, and
-  pagination UI.
-- Catalogue API searches, page/limit parameters, shared Zod validation, and
-  inconsistent-pagination rejection.
-- Initial catalogue loading, debounced title/author search, Enter submission,
-  clear/reset, and subject-qualified Fiction/Nonfiction filters.
-- Immediate inline search feedback, result counts, empty results, inline error and
-  retry, and the results-grid jump.
-- Load More appending, duplicate work-key prevention, accurate result counts, and
-  retry after a failed additional page.
-- Page reset when a new query replaces page 2.
-- Stale-request cancellation so older responses cannot replace newer searches.
-- Initial API failure and successful retry.
-- Catalogue loading skeletons, real book-card metadata, subject cap, author
-  fallback, placeholder cover artwork, and Open Library links.
-
-Server coverage includes:
-
-- MongoDB collection initialization, indexes, unique shelf/work-key constraints,
-  and idempotent seeding.
-- Six seeded books, shelf order, unread initial state, and idempotent seeding.
-- Existing progress surviving re-initialization.
-- Fetch all / fetch one books.
-- Mark read, mark unread, and finished-date semantics.
-- Page progress, derived reading status, and reset behavior.
-- Repeated identical status and progress updates.
-- Malformed and unknown ids.
-- Missing, mistyped, extra, negative, fractional, and excessive values.
-- Persistence across a database reopen and no duplicate seed rows.
-- Video progress before first save, valid saves, updates, repeated saves, and
-  timestamp behavior.
-- Video validation for negative, string, missing, null, extra, boolean, NaN, and
-  Infinity values.
-- Video persistence across a database reopen, health availability, and generic
-  database failure handling.
-- Catalogue search normalization, empty results, author searches, pagination,
-  page-size limits, missing query/parameters, missing authors/covers, and
-  protection of the six challenge books.
-- Catalogue cache hits, TTL expiry, concurrent-request deduplication, work
-  details, author resolution, the five-lookup cap, and reuse of author names from
-  search results.
-- Mocked catalogue timeout, rate-limit, upstream-failure, malformed-response,
-  unknown-work, missing-work-key, and invalid-work-key behavior.
-- Direct Axios-client tests for selected fields, request pagination, external
-  response validation, author lookup, and error mapping.
-- Shared schema boundary tests for book/video/catalogue requests and responses,
-  cross-field invariants, and error envelopes.
-- API success responses and all error classes validated against the shared
-  contract schemas.
-- Versioned migration preservation of the original six books, covers, blurbs,
-  publication years, shelf order, and reading progress.
-- Migration idempotency and the catalogue work-key unique constraint.
-- Dynamic book addition with verified metadata, validation, initial unread state,
-  category shelf ordering, duplicate work keys, exact original title/author
-  duplicates, concurrent duplicate requests, and metadata fallbacks.
-- Page progress, read/unread transitions, and overall/category calculations for
-  added books.
-- Added-book persistence across a database reopen and database constraint
-  enforcement.
-- Health, CORS, unknown routes, and invalid JSON.
+### Automated
 
 ```bash
+npm test
 npm run lint
 npm run build
 ```
+
+### Manual
+
+1. Install and start the app:
+
+   ```bash
+   npm install
+   npm run dev
+   ```
+
+2. Open `http://localhost:5173`.
+3. Confirm the hero video appears on the right and resumes its saved position.
+4. Confirm the page order is **Hero ? Shelf ? Progress**.
+5. Confirm Fiction, Non-Fiction, and Finished shelves show independent read counts.
+6. Click a book and confirm the small lifted cover flips open, then the reading
+   log opens after 1.5 seconds.
+7. Mark a book read or unread, refresh the page, and confirm the shelf, counts,
+   and progress persist.
+8. Play/pause the hero video, refresh, and confirm the saved position resumes.
+9. Check the mobile layout at a narrow viewport: no horizontal overflow, no
+   stray page-edge layers, and the navigation menu remains available.
+10. Confirm these endpoints:
+
+    ```text
+    GET /api/health ? 200
+    GET /api/books  ? 200
+    GET /api/does-not-exist ? JSON 404
+    GET /covers/placeholder.svg ? 200
+    GET /video/hero.mp4 ? 200
+    ```
+
+### Docker / production check
+
+```bash
+docker build --pull -t foxglove-library:local .
+docker run --rm -p 4199:4199 \
+  --env-file server/.env \
+  -e NODE_ENV=production \
+  -e PORT=4199 \
+  -e CORS_ORIGIN="http://localhost:4199" \
+  foxglove-library:local
+```
+
+Open `http://localhost:4199` and repeat the health, shelf, video, and refresh
+checks. The same container also serves the API and frontend.
+
+## Known limitations / unfinished work
+
+- This is a single shared reading log. There is no sign-in, account separation,
+  or multi-user isolation.
+- Explore and the Add to My Shelf interface were removed. The Open Library
+  catalogue endpoints remain on the backend but are currently unused by the UI.
+- Open Library availability is outside the app's control. Requests retry and
+  cache, but a first-time lookup can still fail during an outage.
+- Books without a verified edition page count are hidden from the visible shelf
+  and statistics rather than displaying a fabricated count.
+- Older catalogue-backed shelf records created before exact edition resolution
+  may retain their original manually supplied page counts.
+- The Render free tier can take 30�60 seconds to wake after inactivity.
+- The Docker image is approximately 815 MB and is not published to an external
+  registry; Render builds it directly from the Dockerfile.
+- No GitHub Actions workflow or automated browser E2E suite is configured.
+
 
 ## API phases
 
@@ -875,14 +794,12 @@ npm run build
 
 ## Notes
 
-Foxglove Library is fictional. The newsletter remains a front-end demo and sends
-no email. The API is a single shared library reading log. Explore calls the existing catalogue endpoint and uses the existing
-add-book API to save selected works to My Shelf. Work details and the selected
-Open Library edition provide publisher, page count, ISBN, language, and edition
-metadata when available. The add flow never asks the reader for a page count;
-when no reliable edition count exists, the book is stored as unavailable and
-progress tracking explains why. Video saves triggered by page hiding or
-unloading are best-effort; browsers may cancel them.
+Foxglove Library is fictional. The API is a single shared library reading log.
+The current website keeps the Open Library catalogue endpoints available on the
+backend, but the Explore page and Add to My Shelf interface have been removed.
+The hero film saves playback position through the existing video-progress API;
+saves triggered by page hiding or unloading are best-effort and browsers may
+cancel them.
 
 ### AI-assisted development
 

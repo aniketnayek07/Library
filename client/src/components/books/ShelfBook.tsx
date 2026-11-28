@@ -5,6 +5,7 @@ import {
   type CSSProperties,
   type MouseEvent,
 } from "react";
+import { createPortal } from "react-dom";
 
 import { useReadingLogDialog } from "@/context/reading-log-dialog-context";
 import type { Book } from "@/types/reading";
@@ -114,7 +115,10 @@ export function ShelfBook({
 }: ShelfBookProps) {
   const { openReadingLog } = useReadingLogDialog();
   const [coverFailed, setCoverFailed] = useState(false);
-  const [selected, setSelected] = useState(false);
+  const [previewPosition, setPreviewPosition] = useState<{
+    left: number;
+    top: number;
+  } | null>(null);
   const openTimerRef = useRef<number | null>(null);
   const openingRef = useRef(false);
   const shape = getBookShape(book, index);
@@ -136,17 +140,54 @@ export function ShelfBook({
     };
   }, []);
 
+  useEffect(() => {
+    const closeOtherPreview = (event: Event) => {
+      const activeBookId = (event as CustomEvent<string>).detail;
+      if (activeBookId === book.id) return;
+
+      if (openTimerRef.current !== null) {
+        window.clearTimeout(openTimerRef.current);
+        openTimerRef.current = null;
+      }
+
+      openingRef.current = false;
+      setPreviewPosition(null);
+    };
+
+    window.addEventListener("foxglove:book-preview", closeOtherPreview);
+    return () =>
+      window.removeEventListener("foxglove:book-preview", closeOtherPreview);
+  }, [book.id]);
+
   const handleOpen = (event: MouseEvent<HTMLButtonElement>) => {
     if (openingRef.current) return;
 
     openingRef.current = true;
-    setSelected(true);
     const trigger = event.currentTarget;
+    const rect = trigger.getBoundingClientRect();
+    const previewWidth = 132;
+    const previewHeight = previewWidth * 1.5;
+    const left = Math.min(
+      Math.max(rect.left + rect.width / 2, previewWidth / 2 + 12),
+      window.innerWidth - previewWidth / 2 - 12,
+    );
+    const above = rect.top - previewHeight - 14;
+    const top = Math.max(
+      12,
+      above >= 12
+        ? above
+        : Math.min(rect.bottom + 14, window.innerHeight - previewHeight - 12),
+    );
+
+    window.dispatchEvent(
+      new CustomEvent("foxglove:book-preview", { detail: book.id }),
+    );
+    setPreviewPosition({ left, top });
 
     const open = () => {
       openingRef.current = false;
+      setPreviewPosition(null);
       openReadingLog(book.id, trigger);
-      setSelected(false);
     };
 
     if (prefersReducedMotion()) {
@@ -154,7 +195,7 @@ export function ShelfBook({
       return;
     }
 
-    openTimerRef.current = window.setTimeout(open, 360);
+    openTimerRef.current = window.setTimeout(open, 1_500);
   };
 
   const style = {
@@ -170,7 +211,8 @@ export function ShelfBook({
   } as CSSProperties;
 
   return (
-    <li className="shelf-book-slot" style={style}>
+    <>
+      <li className="shelf-book-slot" style={style}>
       <span className="shelf-book__shadow" aria-hidden="true" />
 
       <button
@@ -180,7 +222,6 @@ export function ShelfBook({
         data-format={shape.format}
         data-narrow={shape.narrow || undefined}
         data-highlighted={highlighted || undefined}
-        data-selected={selected || undefined}
         aria-label={`Open the reading log for ${book.title}`}
         title={`${book.title} — ${book.author}`}
         onClick={handleOpen}
@@ -222,6 +263,53 @@ export function ShelfBook({
           <span className="shelf-book__top" aria-hidden="true" />
         </span>
       </button>
+
+      {previewPosition
+        ? createPortal(
+            <div
+              role="status"
+              aria-live="polite"
+              data-testid="book-cover-preview"
+              className="pointer-events-none fixed inset-0 z-[100] bg-forest-deep/10"
+            >
+              <div
+                className="book-preview"
+                style={{
+                  left: previewPosition.left,
+                  top: previewPosition.top,
+                  width: 132,
+                }}
+              >
+                <div className="book-preview__book">
+                  <div className="book-preview__inside">
+                    <span className="book-preview__inside-mark">
+                      Foxglove Library
+                    </span>
+                    <span className="book-preview__inside-title">
+                      {book.title}
+                    </span>
+                    <span className="book-preview__inside-author">
+                      {book.author}
+                    </span>
+                  </div>
+                  <div className="book-preview__cover">
+                    <img
+                      src={coverFailed ? "/covers/placeholder.svg" : book.cover}
+                      alt={
+                        coverFailed
+                          ? `Placeholder cover for ${book.title} by ${book.author}`
+                          : `Cover of ${book.title} by ${book.author}`
+                      }
+                    />
+                  </div>
+                </div>
+                <p className="book-preview__status">Opening reading log...</p>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
     </li>
+    </>
   );
 }

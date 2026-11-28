@@ -185,11 +185,11 @@ function ReadingLogProgressForm({ book, onDone }: ReadingLogFormProps) {
         </p>
       ) : null}
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-3">
         <Button
           type="submit"
           size="lg"
-          className="w-full sm:w-auto"
+          className="w-full"
           disabled={saving}
         >
           {saving ? (
@@ -203,8 +203,8 @@ function ReadingLogProgressForm({ book, onDone }: ReadingLogFormProps) {
         </Button>
 
         {getBookStatus(book, currentPage) === "finished" ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-success/20 bg-success/[0.07] px-5 text-sm font-medium text-success">
+          <>
+            <span className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full border border-success/20 bg-success/[0.07] px-5 text-sm font-medium text-success">
               <Check className="size-4" />
               Finished{finishedDate ? ` ${finishedDate}` : ""}
             </span>
@@ -212,20 +212,20 @@ function ReadingLogProgressForm({ book, onDone }: ReadingLogFormProps) {
               type="button"
               variant="outline"
               size="lg"
-              className="w-full sm:w-auto"
+              className="w-full"
               disabled={saving}
               onClick={() => void handleMarkUnread()}
             >
               <RotateCcw className="size-4" />
               Mark as unread
             </Button>
-          </div>
+          </>
         ) : (
           <Button
             type="button"
             variant="outline"
             size="lg"
-            className="w-full sm:w-auto"
+            className="w-full"
             disabled={saving}
             onClick={handleFinish}
           >

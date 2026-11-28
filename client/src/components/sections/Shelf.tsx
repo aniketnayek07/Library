@@ -14,7 +14,7 @@ export function Shelf() {
     >
       <div className="container-editorial">
         <SectionHeading
-          index="02"
+          index="01"
           eyebrow="The shelf"
           titleId="shelf-heading"
           title={
@@ -30,7 +30,7 @@ export function Shelf() {
           note="One wooden case, three shelves. Move between fiction and non-fiction, and revisit the books you have read from the first page to the last. Every page counts toward the same season."
         />
 
-        <Bookshelf className="mt-14" />
+        <Bookshelf className="mt-8" />
       </div>
     </section>
   );

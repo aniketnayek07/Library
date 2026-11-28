@@ -1,9 +1,6 @@
 import { useEffect } from "react";
 
-import type { AppRoute } from "@/hooks/use-hash-route";
-
 interface RouteScrollManagerProps {
-  route: AppRoute;
   hash: string;
   homeReady: boolean;
 }
@@ -15,23 +12,11 @@ function hasOpenDialog() {
 }
 
 export function RouteScrollManager({
-  route,
   hash,
   homeReady,
 }: RouteScrollManagerProps) {
   useEffect(() => {
-    if (route !== "explore") return;
-
-    const timer = window.setTimeout(
-      () => window.scrollTo({ top: 0, behavior: "auto" }),
-      hasOpenDialog() ? DIALOG_CLOSE_DELAY_MS : 0,
-    );
-
-    return () => window.clearTimeout(timer);
-  }, [route]);
-
-  useEffect(() => {
-    if (route !== "home" || !homeReady) return;
+    if (!homeReady) return;
 
     const reducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
@@ -45,7 +30,7 @@ export function RouteScrollManager({
         return;
       }
 
-      if (!hash || hash === "#explore") return;
+      if (!hash) return;
 
       const targetId = decodeURIComponent(hash.slice(1));
       const target = document.getElementById(targetId);
@@ -58,7 +43,7 @@ export function RouteScrollManager({
     }, delay);
 
     return () => window.clearTimeout(timer);
-  }, [route, hash, homeReady]);
+  }, [hash, homeReady]);
 
   return null;
 }

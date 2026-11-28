@@ -73,7 +73,7 @@ export function ProgressOverview() {
     >
       <div className="container-editorial">
         <SectionHeading
-          index="01"
+          index="02"
           eyebrow="Your season"
           titleId="progress-heading"
           title={

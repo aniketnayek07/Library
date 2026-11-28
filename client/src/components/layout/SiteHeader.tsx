@@ -9,15 +9,13 @@ import {
   NAVIGATION_ITEMS,
 } from "@/data/navigation";
 import { useActiveSection } from "@/hooks/use-active-section";
-import { useHashRoute } from "@/hooks/use-hash-route";
 import { cn } from "@/lib/utils";
 
 export function SiteHeader() {
   const { stats, status } = useReadingLog();
-  const { route } = useHashRoute();
   const [scrolled, setScrolled] = useState(false);
   const activeSection = useActiveSection(HOME_SECTION_IDS);
-  const activeId = route === "explore" ? "explore" : activeSection;
+  const activeId = activeSection;
   const readingProgress =
     status === "ready" ? stats.overallPercent : null;
 

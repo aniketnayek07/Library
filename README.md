@@ -1,4 +1,4 @@
-# Foxglove Library — Reading Challenge Tracker
+# Foxglove Library & Reading Challenge Tracker
 
 A full-stack reading companion for a fictional neighbourhood library: a personal
 shelf, three collections, one autumn season. The interface is designed like a
@@ -32,12 +32,12 @@ printed library pamphlet rather than an admin dashboard.
 
 ```text
 foxglove-library/
-├── client/       React 19 + Vite + Tailwind CSS v4 frontend
-├── server/       Express + TypeScript + MongoDB API
-├── shared/       Shared Zod schemas and inferred TypeScript types
-├── docs/         Project preview
-├── DESIGN.md     Full design system and architecture notes
-└── package.json  npm workspaces and root scripts
+â”œâ”€â”€ client/       React 19 + Vite + Tailwind CSS v4 frontend
+â”œâ”€â”€ server/       Express + TypeScript + MongoDB API
+â”œâ”€â”€ shared/       Shared Zod schemas and inferred TypeScript types
+â”œâ”€â”€ docs/         Project preview
+â”œâ”€â”€ DESIGN.md     Full design system and architecture notes
+â””â”€â”€ package.json  npm workspaces and root scripts
 ```
 
 ## Run it
@@ -67,8 +67,8 @@ development.
 
 The preflight refuses to start if either port is occupied by an unrelated
 process and prints the owning PID and redacted command line. If the port belongs
-to a previous Foxglove Library dev session — Vite, `tsx watch`, or the
-`concurrently` runner from this repository — it stops that stale process
+to a previous Foxglove Library dev session â€” Vite, `tsx watch`, or the
+`concurrently` runner from this repository â€” it stops that stale process
 automatically and continues. It never stops an unrelated process. Check manually
 without starting the app with:
 
@@ -97,10 +97,10 @@ npm run dev:client:wait # frontend after waiting for the API health check
 npm run dev:server     # API only
 npm run dev:shared     # rebuild shared schemas on change
 npm run clean          # remove generated dist folders and tsbuildinfo
-npm run build          # clean build shared → server → client
+npm run build          # clean build shared â†’ server â†’ client
 npm test               # client + backend + dev-preflight tests
 npm run lint           # client + server lint
-npm run migrate:mongo -w @foxglove/server  # one-time SQLite → MongoDB copy
+npm run migrate:mongo -w @foxglove/server  # one-time SQLite â†’ MongoDB copy
 ```
 
 The clean step removes only generated `dist` output and client TypeScript build
@@ -325,7 +325,7 @@ server/src/
   routes/                 health and book routes
   schemas/                server-only validation (environment, external APIs)
   services/               async book/catalogue/video business logic
-  scripts/                one-time SQLite → MongoDB migration
+  scripts/                one-time SQLite â†’ MongoDB migration
   utils/                  API errors and time helpers
 server/tests/             Vitest + Supertest + in-memory MongoDB tests
 ```
@@ -334,9 +334,9 @@ server/tests/             Vitest + Supertest + in-memory MongoDB tests
 
 MongoDB stores:
 
-- `books` — the six original challenge books plus catalogue-added books, with
+- `books` â€” the six original challenge books plus catalogue-added books, with
   reading state, metadata, timestamps, and an optional `catalogWorkKey` string.
-- `video_progress` — singleton playback position and timestamp, exposed by the
+- `video_progress` â€” singleton playback position and timestamp, exposed by the
   video progress API.
 
 Indexes:
@@ -373,9 +373,9 @@ GET /api/health
 
 | Method | Endpoint | Body | Description |
 |---|---|---|---|
-| `GET` | `/api/books` | — | All books in shelf order |
+| `GET` | `/api/books` | â€” | All books in shelf order |
 | `POST` | `/api/books` | catalogue work and category | Add a verified catalogue book |
-| `GET` | `/api/books/:id` | — | One book |
+| `GET` | `/api/books/:id` | â€” | One book |
 | `PUT` | `/api/books/:id` | `{ "isRead": true }` | Mark read or unread |
 | `PUT` | `/api/books/:id/progress` | `{ "page": 120 }` | Update page progress |
 
@@ -390,7 +390,7 @@ Book resources return:
     "category": "fiction",
     "cover": "/covers/the-hobbit.svg",
     "coverTint": "#e3e9dc",
-    "blurb": "…",
+    "blurb": "â€¦",
     "catalogWorkKey": null,
     "publishedYear": 1937,
     "publishedDate": null,
@@ -404,20 +404,20 @@ Book resources return:
     "currentPage": 0,
     "isRead": false,
     "finishedOn": null,
-    "createdAt": "2026-11-24T…",
-    "updatedAt": "2026-11-24T…"
+    "createdAt": "2026-11-24Tâ€¦",
+    "updatedAt": "2026-11-24Tâ€¦"
   }
 }
 ```
 
 Reading-state rules:
 
-- Mark read → `currentPage = totalPages`, `isRead = true`, `finishedOn` set once.
-- Mark unread → `currentPage = 0`, `isRead = false`, `finishedOn = null`.
+- Mark read â†’ `currentPage = totalPages`, `isRead = true`, `finishedOn` set once.
+- Mark unread â†’ `currentPage = 0`, `isRead = false`, `finishedOn = null`.
 - Page progress reaching the final page marks the book read.
 - Moving page progress below the final page clears the finished state.
 - Repeated identical updates are no-ops and preserve the original finish date.
-- Pages outside `0…totalPages`, malformed bodies, and malformed ids are rejected.
+- Pages outside `0â€¦totalPages`, malformed bodies, and malformed ids are rejected.
 - When `totalPages` is `null`, progress updates and mark-read requests are
   rejected with **422 `PAGE_COUNT_UNAVAILABLE`**; the UI explains that Open
   Library has no verified page count for the edition.
@@ -451,13 +451,13 @@ Content-Type: application/json
 ```json
 {
   "data": {
-    "id": "lib-4f1c…",
+    "id": "lib-4f1câ€¦",
     "title": "Harry Potter and the Philosopher's Stone",
     "author": "J. K. Rowling",
     "category": "fiction",
     "cover": "https://covers.openlibrary.org/b/id/240727-M.jpg",
     "coverTint": "#e8e2d6",
-    "blurb": "…",
+    "blurb": "â€¦",
     "catalogWorkKey": "/works/OL82563W",
     "publishedYear": 1997,
     "publishedDate": "1997-06-26",
@@ -471,15 +471,15 @@ Content-Type: application/json
     "currentPage": 0,
     "isRead": false,
     "finishedOn": null,
-    "createdAt": "2026-11-24T…",
-    "updatedAt": "2026-11-24T…"
+    "createdAt": "2026-11-24Tâ€¦",
+    "updatedAt": "2026-11-24Tâ€¦"
   }
 }
 ```
 
 Add-book rules:
 
-- `workKey` accepts a bare Open Library work ID or a full `/works/OL…W` key.
+- `workKey` accepts a bare Open Library work ID or a full `/works/OLâ€¦W` key.
 - `category` must be exactly `Fiction` or `Nonfiction`.
 - `totalPages` is no longer accepted as trusted input. The server resolves the
   page count from the selected Open Library edition; optional `isbn` and
@@ -496,7 +496,7 @@ Add-book rules:
 - Every book starts unread at page 0 with no finish date.
 - New books are appended to the end of the selected category shelf.
 - Missing authors, covers, descriptions, or publication years use safe fallbacks:
-  “Unknown author”, the neutral `/covers/placeholder.svg` cover, a short
+  â€œUnknown authorâ€, the neutral `/covers/placeholder.svg` cover, a short
   availability note, and `publishedYear: null`.
 - Duplicate work keys, ISBN-10/ISBN-13, edition keys, and exact normalized
   title/author matches return **409 `BOOK_ALREADY_EXISTS`** without changing
@@ -508,7 +508,7 @@ Add-book rules:
 
 | Method | Endpoint | Body | Description |
 |---|---|---|---|
-| `GET` | `/api/video/progress` | — | Saved position or zero |
+| `GET` | `/api/video/progress` | â€” | Saved position or zero |
 | `PUT` | `/api/video/progress` | `{ "playbackTime": 155 }` | Save position |
 
 Before any save:
@@ -547,7 +547,7 @@ Client playback behaviour:
 - The saved position is fetched while the video metadata loads; native controls
   are covered until restoration finishes so playback cannot start from zero first.
 - No autoplay. The reader always starts playback explicitly.
-- Positions at or beyond the film’s end restart from zero.
+- Positions at or beyond the filmâ€™s end restart from zero.
 - Pause and end-of-film saves wait for API confirmation before showing success.
 - Repeated pause/play events for the same position are deduplicated.
 - Saves are serialized so an older request cannot overwrite a newer position.
@@ -600,7 +600,7 @@ Work details:
   "data": {
     "workKey": "/works/OL82563W",
     "title": "Harry Potter and the Philosopher's Stone",
-    "description": "…",
+    "description": "â€¦",
     "authors": ["J. K. Rowling"],
     "publicationYear": 1997,
     "coverId": 240727,
@@ -630,8 +630,8 @@ Catalogue rules:
 - CORS allows `GET`, `POST`, `PUT`, and `OPTIONS` for configured origins.
 - Upstream timeouts, rate limits, unavailability, and malformed responses retain
   distinct structured error codes for the frontend.
-- External timeout → **504**, rate limiting → **503**, upstream/malformed
-  response → **502**, unknown work → **404**, invalid/missing work key → **400**.
+- External timeout â†’ **504**, rate limiting â†’ **503**, upstream/malformed
+  response â†’ **502**, unknown work â†’ **404**, invalid/missing work key â†’ **400**.
 
 The server handles invalid JSON, unknown routes, CORS, database errors, and
 unexpected errors without exposing stack traces.
@@ -760,7 +760,7 @@ checks. The same container also serves the API and frontend.
   and statistics rather than displaying a fabricated count.
 - Older catalogue-backed shelf records created before exact edition resolution
   may retain their original manually supplied page counts.
-- The Render free tier can take 30�60 seconds to wake after inactivity.
+- The Render free tier can take 30–60 seconds to wake after inactivity.
 - The Docker image is approximately 815 MB and is not published to an external
   registry; Render builds it directly from the Dockerfile.
 - No GitHub Actions workflow or automated browser E2E suite is configured.
@@ -820,8 +820,8 @@ a 333-page update was rejected.
 Two isolated Atlas databases were used during migration verification and remain
 intentionally undeleted:
 
-- `foxglove_verification_phase_db` — empty verification namespace.
-- `foxglove_audit_ui` — isolated UI write-test data: six books, The Hobbit marked
+- `foxglove_verification_phase_db` â€” empty verification namespace.
+- `foxglove_audit_ui` â€” isolated UI write-test data: six books, The Hobbit marked
   read, Matilda at page 30, and a saved video position.
 
 Neither is used by the application. To remove them later, use the Atlas UI as a

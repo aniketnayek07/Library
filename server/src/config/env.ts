@@ -1,8 +1,3 @@
-// ============================================================================
-// ANNOTATED: server/src/config/env.ts
-// This file loads and validates environment variables.
-// ============================================================================
-
 // Import dotenv, which can read a local .env file.
 import dotenv from "dotenv";
 
